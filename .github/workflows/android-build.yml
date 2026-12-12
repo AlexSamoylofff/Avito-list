@@ -12,15 +12,6 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Debug File Structure
-        run: |
-          echo "=== ТЕКУЩАЯ ПАПКА ==="
-          pwd
-          echo "=== ВСЕ ФАЙЛЫ В КОРНЕ ==="
-          ls -la
-          echo "=== ЧТО ВНУТРИ ПАПКИ WWW ==="
-          ls -la www || echo "ОШИБКА: Папка www не найдена на сервере!"
-
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
@@ -31,6 +22,12 @@ jobs:
         with:
           java-version: '17'
           distribution: 'temurin'
+
+      - name: Setup Custom Debug Keystore
+        run: |
+          mkdir -p ~/.android
+          cp debug.keystore ~/.android/debug.keystore
+          chmod 600 ~/.android/debug.keystore
 
       - name: Install dependencies
         run: npm install
