@@ -171,7 +171,8 @@ button.primary{background:#1877f2;color:#fff;font-weight:600;width:100%}
 </div>
 
 <script>
-const { Filesystem, Directory, Preferences } = Capacitor.Plugins;
+// УБРАЛИ Directory ОТСЮДА
+const { Filesystem, Preferences } = Capacitor.Plugins;
 
 const $ = id => document.getElementById(id);
 const fmt = n => Number(n||0).toLocaleString('ru-RU',{maximumFractionDigits:2});
@@ -202,14 +203,14 @@ async function savePhoto(blob, filename) {
   await Filesystem.writeFile({
     path: `photos/${filename}`,
     data: b64,
-    directory: Directory.External,
+    directory: 'DATA', // ИЗМЕНЕНО ЗДЕСЬ
     recursive: true
   });
 }
 
 async function getPhotoUrl(filename) {
   try {
-    const r = await Filesystem.readFile({ path: `photos/${filename}`, directory: Directory.External });
+    const r = await Filesystem.readFile({ path: `photos/${filename}`, directory: 'DATA' }); // ИЗМЕНЕНО ЗДЕСЬ
     return `data:image/jpeg;base64,${r.data}`;
   } catch { return null; }
 }
@@ -509,10 +510,10 @@ $('exportCsv').onclick = async () => {
     await Filesystem.writeFile({
       path: `export/товары_${new Date().toISOString().slice(0,10)}.csv`,
       data: btoa(unescape(encodeURIComponent(csv))),
-      directory: Directory.External,
+      directory: 'DATA', // ИЗМЕНЕНО ЗДЕСЬ
       recursive: true
     });
-    alert('CSV сохранён в папку приложения');
+    alert('CSV сохранён во внутреннюю папку приложения');
   } catch (e) { alert('Ошибка: ' + e.message); }
 };
 
@@ -522,10 +523,10 @@ $('exportJson').onclick = async () => {
     await Filesystem.writeFile({
       path: `export/backup_${new Date().toISOString().slice(0,10)}.json`,
       data: btoa(unescape(encodeURIComponent(json))),
-      directory: Directory.External,
+      directory: 'DATA', // ИЗМЕНЕНО ЗДЕСЬ
       recursive: true
     });
-    alert('Бэкап сохранён в папку приложения');
+    alert('Бэкап сохранён во внутреннюю папку приложения');
   } catch (e) { alert('Ошибка: ' + e.message); }
 };
 
