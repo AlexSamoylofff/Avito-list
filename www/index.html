@@ -171,7 +171,6 @@ button.primary{background:#1877f2;color:#fff;font-weight:600;width:100%}
 </div>
 
 <script>
-// УБРАЛИ Directory ОТСЮДА
 const { Filesystem, Preferences } = Capacitor.Plugins;
 
 const $ = id => document.getElementById(id);
@@ -203,14 +202,14 @@ async function savePhoto(blob, filename) {
   await Filesystem.writeFile({
     path: `photos/${filename}`,
     data: b64,
-    directory: 'DATA', // ИЗМЕНЕНО ЗДЕСЬ
+    directory: 'DATA', // Фото остаются во внутренней защищенной папке
     recursive: true
   });
 }
 
 async function getPhotoUrl(filename) {
   try {
-    const r = await Filesystem.readFile({ path: `photos/${filename}`, directory: 'DATA' }); // ИЗМЕНЕНО ЗДЕСЬ
+    const r = await Filesystem.readFile({ path: `photos/${filename}`, directory: 'DATA' });
     return `data:image/jpeg;base64,${r.data}`;
   } catch { return null; }
 }
@@ -508,12 +507,12 @@ $('exportCsv').onclick = async () => {
   const csv = '\ufeff' + rows.map(r => r.map(c => `"${String(c).replace(/"/g,'""')}"`).join(';')).join('\r\n');
   try {
     await Filesystem.writeFile({
-      path: `export/товары_${new Date().toISOString().slice(0,10)}.csv`,
+      path: `товары_${new Date().toISOString().slice(0,10)}.csv`,
       data: btoa(unescape(encodeURIComponent(csv))),
-      directory: 'DATA', // ИЗМЕНЕНО ЗДЕСЬ
+      directory: 'DOCUMENTS', // <--- СОХРАНЯЕМ В ПАПКУ ДОКУМЕНТЫ
       recursive: true
     });
-    alert('CSV сохранён во внутреннюю папку приложения');
+    alert('CSV сохранён в папку "Документы"!');
   } catch (e) { alert('Ошибка: ' + e.message); }
 };
 
@@ -521,12 +520,12 @@ $('exportJson').onclick = async () => {
   const json = JSON.stringify(products, null, 2);
   try {
     await Filesystem.writeFile({
-      path: `export/backup_${new Date().toISOString().slice(0,10)}.json`,
+      path: `backup_${new Date().toISOString().slice(0,10)}.json`,
       data: btoa(unescape(encodeURIComponent(json))),
-      directory: 'DATA', // ИЗМЕНЕНО ЗДЕСЬ
+      directory: 'DOCUMENTS', // <--- СОХРАНЯЕМ В ПАПКУ ДОКУМЕНТЫ
       recursive: true
     });
-    alert('Бэкап сохранён во внутреннюю папку приложения');
+    alert('Бэкап сохранён в папку "Документы"!');
   } catch (e) { alert('Ошибка: ' + e.message); }
 };
 
