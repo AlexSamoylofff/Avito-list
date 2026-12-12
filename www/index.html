@@ -171,14 +171,15 @@ button.primary{background:#1877f2;color:#fff;font-weight:600;width:100%}
 </div>
 
 <script>
-const { Filesystem, Preferences } = Capacitor.Plugins;
+// Добавляем Share для вызова системного меню
+const { Filesystem, Preferences, Share } = Capacitor.Plugins;
 
 const $ = id => document.getElementById(id);
 const fmt = n => Number(n||0).toLocaleString('ru-RU',{maximumFractionDigits:2});
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 let products = [];
-let currentPhotoFiles = []; // Массив объектов { file, url, isNew, originalFilename }
+let currentPhotoFiles = []; 
 
 async function loadProducts() {
   const r = await Preferences.get({ key: 'products' });
@@ -198,13 +199,26 @@ function fileToBase64(file) {
 }
 
 async function savePhoto(blob, filename) {
-  const b64 = await fileToBase64(blob);
-  await Filesystem.writeFile({
-    path: `photos/${filename}`,
-    data: b64,
-    directory: 'DATA', // Фото остаются во внутренней защищенной папке
-    recursive: true
-  });
+  try {
+    // Принудительно создаем папку 'photos' (если её нет)
+    await Filesystem.mkdir({
+      path: 'photos',
+      directory: 'DATA',
+      recursive: true
+    });
+  } catch (e) { /* Игнорируем ошибку, если папка уже существует */ }
+
+  try {
+    const b64 = await fileToBase64(blob);
+    await Filesystem.writeFile({
+      path: `photos/${filename}`,
+      data: b64,
+      directory: 'DATA', 
+      recursive: true
+    });
+  } catch (error) {
+    throw new Error('Ошибка записи файла: ' + error.message);
+  }
 }
 
 async function getPhotoUrl(filename) {
@@ -493,7 +507,7 @@ async function openGallery(product) {
 
 $('lightbox-close').onclick = () => $('lightbox').style.display = 'none';
 
-// --- Экспорт / Импорт ---
+// --- ЭКСПОРТ ЧЕРЕЗ СИСТЕМНОЕ МЕНЮ "ПОДЕЛИТЬСЯ" ---
 $('exportCsv').onclick = async () => {
   const rows = [['Название','Покупка','Продажа','Комиссия Авито','Комиссия родственникам/друзьям','Прибыль','Дата оформления','Дата получения','Статус','Продавец','Заметки']];
   products.forEach(p => {
@@ -505,53 +519,50 @@ $('exportCsv').onclick = async () => {
     ]);
   });
   const csv = '\ufeff' + rows.map(r => r.map(c => `"${String(c).replace(/"/g,'""')}"`).join(';')).join('\r\n');
+  const fileName = `товары_${new Date().toISOString().slice(0,10)}.csv`;
+
   try {
+    // Сохраняем во временную папку
     await Filesystem.writeFile({
-      path: `товары_${new Date().toISOString().slice(0,10)}.csv`,
+      path: fileName,
       data: btoa(unescape(encodeURIComponent(csv))),
-      directory: 'DOCUMENTS', // <--- СОХРАНЯЕМ В ПАПКУ ДОКУМЕНТЫ
+      directory: 'CACHE',
       recursive: true
     });
-    alert('CSV сохранён в папку "Документы"!');
+    
+    // Получаем полный путь к файлу
+    const fileUri = await Filesystem.getUri({ path: fileName, directory: 'CACHE' });
+    
+    // Открываем системное окно "Поделиться"
+    await Share.share({
+      title: 'Экспорт товаров',
+      url: fileUri.uri,
+      dialogTitle: 'Куда сохранить CSV?'
+    });
   } catch (e) { alert('Ошибка: ' + e.message); }
 };
 
 $('exportJson').onclick = async () => {
   const json = JSON.stringify(products, null, 2);
+  const fileName = `backup_${new Date().toISOString().slice(0,10)}.json`;
+  
   try {
     await Filesystem.writeFile({
-      path: `backup_${new Date().toISOString().slice(0,10)}.json`,
+      path: fileName,
       data: btoa(unescape(encodeURIComponent(json))),
-      directory: 'DOCUMENTS', // <--- СОХРАНЯЕМ В ПАПКУ ДОКУМЕНТЫ
+      directory: 'CACHE',
       recursive: true
     });
-    alert('Бэкап сохранён в папку "Документы"!');
+    
+    const fileUri = await Filesystem.getUri({ path: fileName, directory: 'CACHE' });
+    
+    await Share.share({
+      title: 'Бэкап данных',
+      url: fileUri.uri,
+      dialogTitle: 'Куда сохранить JSON?'
+    });
   } catch (e) { alert('Ошибка: ' + e.message); }
 };
 
 $('importBtn').onclick = () => $('importInput').click();
-$('importInput').onchange = async e => {
-  const f = e.target.files[0];
-  if (!f) return;
-  const text = await f.text();
-  try {
-    const data = JSON.parse(text);
-    if (!Array.isArray(data)) throw 0;
-    if (!confirm(`Импортировать ${data.length} товаров? Текущие данные будут заменены.`)) return;
-    products = data;
-    await persist();
-    render();
-  } catch { alert('Неверный файл'); }
-  e.target.value = '';
-};
-
-$('search').oninput = render;
-
-(async () => {
-  await loadProducts();
-  clearForm();
-  render();
-})();
-</script>
-</body>
-</html>
+$('importInput').onchange = async e =
