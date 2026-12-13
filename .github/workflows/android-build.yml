@@ -23,17 +23,17 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Setup Custom Debug Keystore
-        run: |
-          mkdir -p ~/.android
-          cp debug.keystore ~/.android/debug.keystore
-          chmod 600 ~/.android/debug.keystore
-
       - name: Install dependencies
         run: npm install
 
       - name: Add Android platform
         run: npx cap add android
+
+      - name: Force Custom Keystore
+        run: |
+          cp debug.keystore android/app/debug.keystore
+          sed -i '/android {/a \    signingConfigs {\n        debug {\n            storeFile file("debug.keystore")\n            storePassword "android"\n            keyAlias "androiddebugkey"\n            keyPassword "android"\n        }\n    }' android/app/build.gradle
+          sed -i '/buildTypes {/a \        debug {\n            signingConfig signingConfigs.debug\n        }' android/app/build.gradle
 
       - name: Sync plugins
         run: npx cap sync android
