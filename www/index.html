@@ -144,7 +144,7 @@ button:disabled { opacity: 0.6; cursor: not-allowed; }
 </div>
 <div class="form-row">
   <div class="form-group"><label>Комиссия Авито</label><input type="number" id="avitoCommission" step="0.01" min="0" inputmode="decimal" placeholder="₽ 0"></div>
-  <div class="form-group"><label>Комиссия друзьям</label><input type="number" id="friendCommission" step="0.01" min="0" inputmode="decimal" placeholder="₽ 0"></div>
+  <div class="form-group"><label>Комиссия родственников/друзей</label><input type="number" id="friendCommission" step="0.01" min="0" inputmode="decimal" placeholder="₽ 0"></div>
 </div>
 <div class="profit-box" id="profitBox">
   <span>Чистая прибыль:</span>
@@ -194,7 +194,7 @@ button:disabled { opacity: 0.6; cursor: not-allowed; }
         <option value="purchasePrice">Цене покупки</option>
         <option value="salePrice">Цене продажи</option>
         <option value="avitoCommission">Комиссии Авито</option>
-        <option value="friendCommission">Комиссии друзьям</option>
+        <option value="friendCommission">Комиссии родственников/друзей</option>
         <option value="orderDate">Дате оформления</option>
         <option value="receiveDate">Дате получения</option>
         <option value="status">Статусу</option>
@@ -516,7 +516,7 @@ async function openDetails(id) {
     <div class="detail-row"><span class="detail-label">Покупка</span><span class="detail-value">${fmt(p.purchasePrice)} ₽</span></div>
     <div class="detail-row"><span class="detail-label">Продажа</span><span class="detail-value">${fmt(p.salePrice)} ₽</span></div>
     <div class="detail-row"><span class="detail-label">Комиссия Авито</span><span class="detail-value">${fmt(p.avitoCommission)} ₽</span></div>
-    <div class="detail-row"><span class="detail-label">Комиссия друзьям</span><span class="detail-value">${fmt(p.friendCommission)} ₽</span></div>
+    <div class="detail-row"><span class="detail-label">Комиссия родственников/друзей</span><span class="detail-value">${fmt(p.friendCommission)} ₽</span></div>
     <div class="detail-row"><span class="detail-label">Продавец</span><span class="detail-value">${esc(p.seller || '—')}</span></div>
     <div class="detail-row" style="border:none;"><span class="detail-label" style="font-size:12px;">Добавлено</span><span class="detail-value" style="font-size:12px; color:#999;">${dateAdded}</span></div>
     <div class="detail-profit-box ${profit>=0?'':'neg'}"><span>Прибыль:</span><b>${fmt(profit)} ₽</b></div>
@@ -628,11 +628,74 @@ async function saveFileToDevice(blob, filename) {
 }
 
 $('exportCsv').onclick = async () => {
-  const rows = [['Название','Покупка','Продажа','Прибыль']];
-  products.forEach(p => rows.push([p.name, p.purchasePrice, p.salePrice, p.salePrice - p.purchasePrice - (p.avitoCommission||0) - (p.friendCommission||0)]));
-  const csv = rows.map(r => r.map(c => `"${String(c).replace(/"/g,'""')}"`).join(';')).join('\r\n');
-  const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' });
-  await saveFileToDevice(blob, `products_${new Date().toISOString().slice(0,10)}.csv`);
+  try {
+    // Берём актуальный список непосредственно из постоянного хранилища.
+    const stored = await prefGet('products');
+    const exportProducts = stored ? JSON.parse(stored) : [];
+
+    if (!Array.isArray(exportProducts)) {
+      throw new Error('Сохранённые данные имеют неверный формат.');
+    }
+    if (exportProducts.length === 0) {
+      alert('Нет товаров для выгрузки. Сначала добавьте товары.');
+      return;
+    }
+
+    // Дата добавления хранится в ID товара (timestamp, созданный через Date.now()).
+    // Ставим её последним столбцом, как просил пользователь.
+    const headers = [
+      'Название',
+      'Дата оформления',
+      'Дата получения',
+      'Покупка',
+      'Продажа',
+      'Комиссия Авито',
+      'Комиссия родственников/друзей',
+      'Прибыль',
+      'Статус',
+      'Продавец',
+      'Заметки',
+      'Дата добавления'
+    ];
+
+    const formatAddedDate = id => {
+      const timestamp = Number(id);
+      if (!Number.isFinite(timestamp) || timestamp <= 0) return '';
+      const date = new Date(timestamp);
+      return Number.isNaN(date.getTime()) ? '' : date.toLocaleString('ru-RU');
+    };
+
+    const rows = [headers];
+    exportProducts.forEach(p => {
+      const purchase = Number(p.purchasePrice) || 0;
+      const sale = Number(p.salePrice) || 0;
+      const avito = Number(p.avitoCommission) || 0;
+      const friend = Number(p.friendCommission) || 0;
+      rows.push([
+        p.name || '',
+        p.orderDate || '',
+        p.receiveDate || '',
+        purchase,
+        sale,
+        avito,
+        friend,
+        sale - purchase - avito - friend,
+        p.status || '',
+        p.seller || '',
+        p.notes || '',
+        formatAddedDate(p.id)
+      ]);
+    });
+
+    const csv = rows.map(r => r.map(c =>
+      '"' + String(c ?? '').replace(/"/g, '""') + '"'
+    ).join(';')).join('\\r\\n');
+
+    const blob = new Blob(['\\ufeff' + csv], { type: 'text/csv;charset=utf-8' });
+    await saveFileToDevice(blob, `products_${new Date().toISOString().slice(0,10)}.csv`);
+  } catch (e) {
+    alert('Не удалось выгрузить CSV: ' + (e.message || e));
+  }
 };
 
 function validateImportedProducts(value) {
