@@ -4,13 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <title>Учёт товаров</title>
-
 <link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="Товары">
-
 <script src="jszip.min.js"></script>
+<script src="xlsx.full.min.js"></script>
 <style>
 *{box-sizing:border-box;font-family:-apple-system,system-ui,Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:#f0f2f5;padding:12px;padding-bottom:80px;color:#1a1a1a;font-size:15px}
@@ -32,7 +29,7 @@ button:disabled { opacity: 0.6; cursor: not-allowed; }
 .preview-img img{width:100%;height:100%;object-fit:cover;border-radius:10px}
 .preview-img .del-photo{position:absolute;top:-6px;right:-6px;background:#fa3e3e;color:#fff;border-radius:50%;width:20px;height:20px;font-size:12px;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;box-shadow:0 2px 4px rgba(0,0,0,.2)}
 .clip{font-size:24px;background:#f5f6f8;border:2px dashed #ccc;border-radius:10px;width:56px;height:56px;display:flex;align-items:center;justify-content:center;padding:0;color:#666}
-#photoInput,#importInput{display:none}
+#photoInput,#importInput,#excelInput{display:none}
 .profit-box{background:#e8f5e9;border:1.5px solid #c8e6c9;padding:14px;border-radius:12px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:center}
 .profit-box.neg{background:#ffebee;border-color:#ffcdd2}
 .profit-box span:first-child { font-weight: 600; color: #444; font-size:15px; }
@@ -88,42 +85,44 @@ button:disabled { opacity: 0.6; cursor: not-allowed; }
 .detail-actions { display: flex; gap: 10px; margin-top: 20px; }
 .detail-actions button { flex: 1; }
 
-/* Русское окно подтверждения удаления */
-.confirm-overlay {
-  position: fixed; inset: 0; z-index: 10000;
-  display: none; align-items: center; justify-content: center;
-  padding: 20px; background: rgba(0,0,0,.55);
-}
-.confirm-dialog {
-  width: min(100%, 360px); background: var(--card, #fff);
-  color: var(--text, #222); border-radius: 16px; padding: 22px;
-  box-shadow: 0 12px 40px rgba(0,0,0,.28);
-}
+.confirm-overlay { position: fixed; inset: 0; z-index: 10000; display: none; align-items: center; justify-content: center; padding: 20px; background: rgba(0,0,0,.55); }
+.confirm-dialog { width: min(100%, 380px); background: #fff; color: #222; border-radius: 16px; padding: 22px; box-shadow: 0 12px 40px rgba(0,0,0,.28); }
 .confirm-dialog h3 { margin: 0 0 10px; font-size: 19px; }
-.confirm-dialog p { margin: 0 0 22px; line-height: 1.45; }
-.confirm-actions { display: flex; justify-content: flex-end; gap: 10px; }
-.confirm-actions button {
-  border: 0; border-radius: 10px; padding: 11px 17px;
-  font: inherit; font-weight: 600; cursor: pointer;
-}
+.confirm-dialog p { margin: 0 0 18px; line-height: 1.45; font-size: 14px; }
+.confirm-actions { display: flex; flex-direction: column; gap: 8px; }
+.confirm-actions button { border: 0; border-radius: 10px; padding: 12px 17px; font: inherit; font-weight: 600; cursor: pointer; font-size: 14px; }
 .confirm-cancel { background: #e9e9e9; color: #222; }
 .confirm-delete { background: #d93025; color: #fff; }
-
+.confirm-replace { background: #d93025; color: #fff; }
+.confirm-add { background: #1877f2; color: #fff; }
+.confirm-add-new { background: #2e7d32; color: #fff; }
 </style>
 </head>
 <body>
 
-<div id="deleteConfirm" class="confirm-overlay" role="dialog" aria-modal="true" aria-labelledby="deleteConfirmTitle">
+<div id="deleteConfirm" class="confirm-overlay">
   <div class="confirm-dialog">
-    <h3 id="deleteConfirmTitle">Удалить товар?</h3>
+    <h3>Удалить товар?</h3>
     <p>Вы действительно хотите удалить этот товар?</p>
-    <div class="confirm-actions">
+    <div class="confirm-actions" style="flex-direction: row; justify-content: flex-end;">
       <button type="button" class="confirm-cancel" id="deleteCancel">Отмена</button>
       <button type="button" class="confirm-delete" id="deleteAccept">Удалить</button>
     </div>
   </div>
 </div>
 
+<div id="importChoice" class="confirm-overlay">
+  <div class="confirm-dialog">
+    <h3>Как импортировать?</h3>
+    <p id="importChoiceText">В архиве найдено X товаров и Y фотографий. У вас уже есть Z товаров.</p>
+    <div class="confirm-actions">
+      <button type="button" class="confirm-add-new" id="importAddNew">✨ Добавить без дублей</button>
+      <button type="button" class="confirm-add" id="importAddAll">➕ Добавить все</button>
+      <button type="button" class="confirm-replace" id="importReplace">🔄 Заменить всё</button>
+      <button type="button" class="confirm-cancel" id="importCancel">Отмена</button>
+    </div>
+  </div>
+</div>
 
 <div class="card">
 <h1>📦 Учёт товаров</h1>
@@ -173,11 +172,13 @@ button:disabled { opacity: 0.6; cursor: not-allowed; }
 
 <div class="card">
 <div class="toolbar">
-<button id="exportCsv">📊 Excel</button>
+<button id="exportCsv">📊 В Excel</button>
 <button id="exportJson">📦 Архив</button>
 <button id="importBtn">📥 Импорт</button>
+<button id="excelImportBtn">📊 Из Excel</button>
 </div>
 <input type="file" id="importInput" accept=".json,.zip,application/json,application/zip" style="display:none">
+<input type="file" id="excelInput" accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv" style="display:none">
 </div>
 
 <div class="card">
@@ -216,35 +217,16 @@ button:disabled { opacity: 0.6; cursor: not-allowed; }
 <div class="items" id="itemsList"></div>
 </div>
 
-<div class="sticky-footer">
-  <div class="stats" id="stats"></div>
-</div>
+<div class="sticky-footer"><div class="stats" id="stats"></div></div>
 
-<div id="lightbox">
-  <img id="lightboxImg" alt="">
-  <button id="lightbox-close">Закрыть</button>
-</div>
-
-<div id="detailModal">
-  <div class="detail-content" id="detailContent"></div>
-</div>
+<div id="lightbox"><img id="lightboxImg" alt=""><button id="lightbox-close">Закрыть</button></div>
+<div id="detailModal"><div class="detail-content" id="detailContent"></div></div>
 
 <script>
-// ==========================================
-// ИНИЦИАЛИЗАЦИЯ ПЛАГИНОВ
-// ==========================================
 const isCapacitor = typeof Capacitor !== 'undefined' && !!Capacitor.Plugins;
 const Filesystem = isCapacitor ? Capacitor.Plugins.Filesystem : null;
 const Preferences = isCapacitor ? Capacitor.Plugins.Preferences : null;
 const Share = isCapacitor ? (Capacitor.Plugins.Share || null) : null;
-
-// Если это Android (APK) и плагины не загрузились, покажем ошибку
-if (isCapacitor && (!Filesystem || !Preferences)) {
-  alert('ОШИБКА: Не загружены обязательные плагины хранения данных. Пересоберите APK.');
-}
-if (isCapacitor && !Share) {
-  console.warn('Плагин Share не загружен: экспорт файлов может быть недоступен.');
-}
 
 const $ = id => document.getElementById(id);
 const fmt = n => Number(n||0).toLocaleString('ru-RU',{maximumFractionDigits:2});
@@ -253,16 +235,11 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>'
 let products = [];
 let currentPhotoFiles = [];
 
-// ==========================================
-// БАЗА ДАННЫХ ДЛЯ БРАУЗЕРА (iPhone PWA)
-// ==========================================
 function openDB() {
   return new Promise((resolve, reject) => {
     const req = indexedDB.open('ProductAppDB', 1);
     req.onupgradeneeded = (e) => {
-      if (!e.target.result.objectStoreNames.contains('photos')) {
-        e.target.result.createObjectStore('photos');
-      }
+      if (!e.target.result.objectStoreNames.contains('photos')) e.target.result.createObjectStore('photos');
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
@@ -273,8 +250,7 @@ async function dbPut(key, value) {
   return new Promise((res, rej) => {
     const tx = db.transaction('photos', 'readwrite');
     tx.objectStore('photos').put(value, key);
-    tx.oncomplete = res;
-    tx.onerror = rej;
+    tx.oncomplete = res; tx.onerror = rej;
   });
 }
 async function dbGet(key) {
@@ -282,11 +258,9 @@ async function dbGet(key) {
   return new Promise((res, rej) => {
     const tx = db.transaction('photos', 'readonly');
     const req = tx.objectStore('photos').get(key);
-    req.onsuccess = () => res(req.result);
-    req.onerror = rej;
+    req.onsuccess = () => res(req.result); req.onerror = rej;
   });
 }
-
 async function prefGet(key) {
   if (isCapacitor) return (await Preferences.get({ key })).value;
   return localStorage.getItem(key);
@@ -295,18 +269,12 @@ async function prefSet(key, value) {
   if (isCapacitor) return await Preferences.set({ key, value });
   localStorage.setItem(key, value);
 }
-
 async function loadProducts() {
   const val = await prefGet('products');
   products = val ? JSON.parse(val) : [];
 }
-async function persist() {
-  await prefSet('products', JSON.stringify(products));
-}
+async function persist() { await prefSet('products', JSON.stringify(products)); }
 
-// ==========================================
-// СЖАТИЕ И СОХРАНЕНИЕ ФОТО
-// ==========================================
 function compressImage(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -316,8 +284,7 @@ function compressImage(file) {
       img.src = event.target.result;
       img.onload = () => {
         const canvas = document.createElement('canvas');
-        let width = img.width;
-        let height = img.height;
+        let width = img.width, height = img.height;
         const maxSize = 800;
         if (width > height && width > maxSize) { height *= maxSize / width; width = maxSize; }
         else if (height > maxSize) { width *= maxSize / height; height = maxSize; }
@@ -330,7 +297,6 @@ function compressImage(file) {
     reader.onerror = reject;
   });
 }
-
 async function savePhotoBase64(filename, b64) {
   if (isCapacitor) {
     try { await Filesystem.mkdir({ path: 'photos', directory: 'DATA', recursive: true }); } catch (e) {}
@@ -339,7 +305,6 @@ async function savePhotoBase64(filename, b64) {
     await dbPut('photo_' + filename, b64);
   }
 }
-
 async function getPhotoUrl(filename) {
   try {
     if (isCapacitor) {
@@ -352,16 +317,11 @@ async function getPhotoUrl(filename) {
   } catch { return null; }
 }
 
-// ==========================================
-// UI ЛОГИКА
-// ==========================================
 $('clipBtn').onclick = () => $('photoInput').click();
 $('photoInput').onchange = e => {
   const files = e.target.files;
   if (!files.length) return;
-  for (let i = 0; i < files.length; i++) {
-    currentPhotoFiles.push({ file: files[i], url: URL.createObjectURL(files[i]), isNew: true });
-  }
+  for (let i = 0; i < files.length; i++) currentPhotoFiles.push({ file: files[i], url: URL.createObjectURL(files[i]), isNew: true });
   renderPhotoPreviews();
   e.target.value = '';
 };
@@ -379,18 +339,17 @@ function renderPhotoPreviews() {
     btn.onclick = (e) => {
       const idx = parseInt(e.target.dataset.index);
       if (currentPhotoFiles[idx].url.startsWith('blob:')) URL.revokeObjectURL(currentPhotoFiles[idx].url);
-      currentPhotoFiles.splice(idx, 1);
-      renderPhotoPreviews();
+      currentPhotoFiles.splice(idx, 1); renderPhotoPreviews();
     };
   });
 }
 
 function calculateProfit() {
-  const purchase = parseFloat($('purchasePrice').value) || 0;
-  const sale = parseFloat($('salePrice').value) || 0;
-  const avito = parseFloat($('avitoCommission').value) || 0;
-  const friend = parseFloat($('friendCommission').value) || 0;
-  const profit = sale - purchase - avito - friend;
+  const p = parseFloat($('purchasePrice').value) || 0;
+  const s = parseFloat($('salePrice').value) || 0;
+  const a = parseFloat($('avitoCommission').value) || 0;
+  const f = parseFloat($('friendCommission').value) || 0;
+  const profit = s - p - a - f;
   $('profitDisplay').textContent = fmt(profit) + ' ₽';
   if (profit < 0) { $('profitBox').classList.add('neg'); $('profitDisplay').style.color = '#c62828'; }
   else { $('profitBox').classList.remove('neg'); $('profitDisplay').style.color = '#2e7d32'; }
@@ -412,9 +371,7 @@ $('saveBtn').onclick = async () => {
         const b64 = await compressImage(item.file);
         await savePhotoBase64(filename, b64);
         savedFilenames.push(filename);
-      } else {
-        savedFilenames.push(item.originalFilename);
-      }
+      } else savedFilenames.push(item.originalFilename);
     }
     const data = {
       id, name,
@@ -430,7 +387,7 @@ $('saveBtn').onclick = async () => {
       photoFilenames: savedFilenames
     };
     if (editId) { const i = products.findIndex(p => p.id === editId); if (i >= 0) products[i] = data; }
-    else { products.unshift(data); }
+    else products.unshift(data);
     await persist(); clearForm(); render();
   } catch (e) { alert('Ошибка: ' + e.message); }
   finally { $('saveBtn').textContent = 'Сохранить товар'; $('saveBtn').disabled = false; }
@@ -440,7 +397,6 @@ function clearForm() {
   ['editId','name','purchasePrice','salePrice','avitoCommission','friendCommission','orderDate','receiveDate','seller','notes'].forEach(id => $(id).value = '');
   $('status').value = 'оформлена доставка';
   $('saveBtn').textContent = 'Сохранить товар';
-  $('saveBtn').value = '';
   $('orderDate').value = new Date().toISOString().slice(0,10);
   currentPhotoFiles.forEach(item => { if (item.url.startsWith('blob:')) URL.revokeObjectURL(item.url); });
   currentPhotoFiles = []; renderPhotoPreviews(); calculateProfit();
@@ -469,25 +425,13 @@ async function editItem(id) {
 function confirmDeleteItem() {
   return new Promise(resolve => {
     const overlay = $('deleteConfirm');
-    const cancel = $('deleteCancel');
-    const accept = $('deleteAccept');
-    const finish = value => {
-      overlay.style.display = 'none';
-      cancel.removeEventListener('click', onCancel);
-      accept.removeEventListener('click', onAccept);
-      overlay.removeEventListener('click', onBackdrop);
-      resolve(value);
-    };
-    const onCancel = () => finish(false);
-    const onAccept = () => finish(true);
-    const onBackdrop = event => { if (event.target === overlay) finish(false); };
-    cancel.addEventListener('click', onCancel);
-    accept.addEventListener('click', onAccept);
-    overlay.addEventListener('click', onBackdrop);
+    const finish = v => { overlay.style.display = 'none'; resolve(v); };
+    $('deleteCancel').onclick = () => finish(false);
+    $('deleteAccept').onclick = () => finish(true);
+    overlay.onclick = e => { if (e.target === overlay) finish(false); };
     overlay.style.display = 'flex';
   });
 }
-
 async function deleteItem(id) {
   if (!await confirmDeleteItem()) return;
   products = products.filter(x => x.id !== id);
@@ -509,7 +453,7 @@ async function openDetails(id) {
     }
     photosHtml += '</div>';
   }
-  const content = `
+  $('detailContent').innerHTML = `
     <div class="detail-header"><h2>${esc(p.name)}</h2><button class="close-btn" onclick="closeDetails()">✕</button></div>
     ${photosHtml}
     <div class="detail-row"><span class="detail-label">Статус</span><span class="status-badge ${statusClass}">${p.status || '—'}</span></div>
@@ -525,7 +469,7 @@ async function openDetails(id) {
       <button style="background:#ffebee;color:#c62828;" onclick="deleteItem('${p.id}'); closeDetails();">🗑 Удалить</button>
     </div>
   `;
-  $('detailContent').innerHTML = content; $('detailModal').style.display = 'flex';
+  $('detailModal').style.display = 'flex';
   history.pushState({ modal: 'details' }, '');
 }
 function closeDetails(isBack = false) {
@@ -549,6 +493,7 @@ async function openGalleryById(productId, startFilename) {
     };
   }
 }
+$('lightbox-close').onclick = () => $('lightbox').style.display = 'none';
 
 function sortProducts(arr, field, order) {
   return arr.sort((a, b) => {
@@ -558,7 +503,7 @@ function sortProducts(arr, field, order) {
       valB = b.salePrice - b.purchasePrice - (b.avitoCommission||0) - (b.friendCommission||0);
     }
     if (field === 'id') { valA = Number(a.id); valB = Number(b.id); }
-    else if (['purchasePrice', 'salePrice'].includes(field)) { valA = Number(valA) || 0; valB = Number(valB) || 0; }
+    else if (['purchasePrice','salePrice','avitoCommission','friendCommission'].includes(field)) { valA = Number(valA)||0; valB = Number(valB)||0; }
     else { valA = String(valA||''); valB = String(valB||''); }
     let result = (typeof valA === 'number' && typeof valB === 'number') ? valA - valB : valA.localeCompare(valB, 'ru');
     return order === 'asc' ? result : -result;
@@ -571,7 +516,7 @@ async function render() {
   const list = $('itemsList');
   let filtered = products.filter(p => !search || p.name.toLowerCase().includes(search) || (p.seller||'').toLowerCase().includes(search));
   filtered = sortProducts(filtered, sortField, sortOrder);
-  const t = filtered.reduce((a,p) => { a.count += 1; a.profit += p.salePrice - p.purchasePrice - (p.avitoCommission||0) - (p.friendCommission||0); return a; }, {count:0,profit:0});
+  const t = filtered.reduce((a,p) => { a.count++; a.profit += p.salePrice - p.purchasePrice - (p.avitoCommission||0) - (p.friendCommission||0); return a; }, {count:0,profit:0});
   $('stats').innerHTML = products.length ? `<div><span>Позиций:</span> <b>${filtered.length}</b></div><div><span>Прибыль:</span> <b style="color:${t.profit>=0?'#2e7d32':'#c62828'}">${fmt(t.profit)} ₽</b></div>` : '';
   if (!filtered.length) { list.innerHTML = `<div class="empty">Нет товаров</div>`; return; }
   list.innerHTML = '';
@@ -594,31 +539,18 @@ async function render() {
     if (url) { img.src = url; img.parentElement.onclick = (e) => { e.stopPropagation(); openGalleryById(img.parentElement.dataset.id, img.dataset.firstPhoto); }; }
   });
 }
-$('lightbox-close').onclick = () => $('lightbox').style.display = 'none';
 
-// ==========================================
-// ЭКСПОРТ / ИМПОРТ (УНИВЕРСАЛЬНЫЙ)
-// ==========================================
 async function saveFileToDevice(blob, filename) {
   if (isCapacitor) {
-    // ДЛЯ ANDROID
     const b64 = await new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(blob); });
     await Filesystem.writeFile({ path: filename, data: b64.split(',')[1], directory: 'CACHE', recursive: true });
     const fileUri = await Filesystem.getUri({ path: filename, directory: 'CACHE' });
-    if (Share) {
-      // Android Share не сообщает надёжно, нажал ли пользователь «Отмена»
-      // и сохранил ли принимающий сервис файл. Поэтому не объявляем экспорт успешным.
-      await Share.share({ title: 'Сохранить файл', url: fileUri.uri, dialogTitle: 'Куда отправить или сохранить?' });
-      return { status: 'share-menu-closed', filename };
-    } else {
-      alert('Файл подготовлен во временной папке приложения, но не отправлен. Поделиться файлом невозможно: плагин Share недоступен.');
-      return { status: 'prepared-only', filename };
-    }
+    if (Share) { await Share.share({ url: fileUri.uri }); return { status: 'share-menu-closed' }; }
+    return { status: 'prepared-only' };
   } else {
-    // ДЛЯ IPHONE (SAFARI)
     const file = new File([blob], filename, { type: blob.type });
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      try { await navigator.share({ files: [file] }); return; } catch (e) { console.log('Share failed', e); }
+      try { await navigator.share({ files: [file] }); return; } catch (e) {}
     }
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a'); a.href = url; a.download = filename;
@@ -629,94 +561,21 @@ async function saveFileToDevice(blob, filename) {
 
 $('exportCsv').onclick = async () => {
   try {
-    // Берём актуальный список непосредственно из постоянного хранилища.
     const stored = await prefGet('products');
     const exportProducts = stored ? JSON.parse(stored) : [];
-
-    if (!Array.isArray(exportProducts)) {
-      throw new Error('Сохранённые данные имеют неверный формат.');
-    }
-    if (exportProducts.length === 0) {
-      alert('Нет товаров для выгрузки. Сначала добавьте товары.');
-      return;
-    }
-
-    // Дата добавления хранится в ID товара (timestamp, созданный через Date.now()).
-    // Ставим её последним столбцом, как просил пользователь.
-    const headers = [
-      'Название',
-      'Дата оформления',
-      'Дата получения',
-      'Покупка',
-      'Продажа',
-      'Комиссия Авито',
-      'Комиссия родственников/друзей',
-      'Прибыль',
-      'Статус',
-      'Продавец',
-      'Заметки',
-      'Дата добавления'
-    ];
-
-    const formatAddedDate = id => {
-      const timestamp = Number(id);
-      if (!Number.isFinite(timestamp) || timestamp <= 0) return '';
-      const date = new Date(timestamp);
-      return Number.isNaN(date.getTime()) ? '' : date.toLocaleString('ru-RU');
-    };
-
+    if (exportProducts.length === 0) { alert('Нет товаров для выгрузки.'); return; }
+    const headers = ['Название','Дата оформления','Дата получения','Покупка','Продажа','Комиссия Авито','Комиссия родственников/друзей','Прибыль','Статус','Продавец','Заметки','Дата добавления'];
+    const formatAddedDate = id => { const ts = Number(id); if (!Number.isFinite(ts) || ts <= 0) return ''; const d = new Date(ts); return Number.isNaN(d.getTime()) ? '' : d.toLocaleString('ru-RU'); };
     const rows = [headers];
     exportProducts.forEach(p => {
-      const purchase = Number(p.purchasePrice) || 0;
-      const sale = Number(p.salePrice) || 0;
-      const avito = Number(p.avitoCommission) || 0;
-      const friend = Number(p.friendCommission) || 0;
-      rows.push([
-        p.name || '',
-        p.orderDate || '',
-        p.receiveDate || '',
-        purchase,
-        sale,
-        avito,
-        friend,
-        sale - purchase - avito - friend,
-        p.status || '',
-        p.seller || '',
-        p.notes || '',
-        formatAddedDate(p.id)
-      ]);
+      const pr = Number(p.purchasePrice)||0, s = Number(p.salePrice)||0, av = Number(p.avitoCommission)||0, fr = Number(p.friendCommission)||0;
+      rows.push([p.name||'', p.orderDate||'', p.receiveDate||'', pr, s, av, fr, s - pr - av - fr, p.status||'', p.seller||'', p.notes||'', formatAddedDate(p.id)]);
     });
-
-    const csv = rows.map(r => r.map(c =>
-      '"' + String(c ?? '').replace(/"/g, '""') + '"'
-    ).join(';')).join('\r\n');
-
+    const csv = rows.map(r => r.map(c => '"' + String(c ?? '').replace(/"/g, '""') + '"').join(';')).join('\r\n');
     const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' });
     await saveFileToDevice(blob, `products_${new Date().toISOString().slice(0,10)}.csv`);
-  } catch (e) {
-    alert('Не удалось выгрузить CSV: ' + (e.message || e));
-  }
+  } catch (e) { alert('Ошибка CSV: ' + (e.message || e)); }
 };
-
-function validateImportedProducts(value) {
-  if (!Array.isArray(value)) throw new Error('Файл должен содержать список товаров.');
-  const ids = new Set();
-  for (const p of value) {
-    if (!p || typeof p !== 'object' || Array.isArray(p)) throw new Error('В архиве найден некорректный товар.');
-    if (typeof p.id !== 'string' && typeof p.id !== 'number') throw new Error('У товара отсутствует корректный ID.');
-    if (!String(p.name || '').trim()) throw new Error('У одного из товаров отсутствует название.');
-    const id = String(p.id);
-    if (ids.has(id)) throw new Error('В архиве обнаружены повторяющиеся ID товаров.');
-    ids.add(id);
-    if (p.photoFilenames != null && !Array.isArray(p.photoFilenames)) throw new Error('Некорректный список фотографий у товара ' + p.name);
-    for (const filename of (p.photoFilenames || [])) {
-      if (typeof filename !== 'string' || !filename || filename.includes('/') || filename.includes('\\') || filename === '.' || filename === '..') {
-        throw new Error('Обнаружено некорректное имя файла фотографии.');
-      }
-    }
-  }
-  return value;
-}
 
 $('exportJson').onclick = async () => {
   if (products.length === 0) return alert('Нет данных');
@@ -730,66 +589,321 @@ $('exportJson').onclick = async () => {
       for (const filename of (p.photoFilenames || [])) {
         if (added.has(filename)) continue;
         let b64;
-        if (isCapacitor) {
-          if (!Filesystem) throw new Error('Плагин файловой системы недоступен.');
-          b64 = (await Filesystem.readFile({ path: `photos/${filename}`, directory: 'DATA' })).data;
-        } else {
-          b64 = await dbGet('photo_' + filename);
-        }
-        if (!b64) throw new Error('Не удалось прочитать фотографию: ' + filename + '. Архив не создан.');
+        if (isCapacitor) b64 = (await Filesystem.readFile({ path: `photos/${filename}`, directory: 'DATA' })).data;
+        else b64 = await dbGet('photo_' + filename);
+        if (!b64) throw new Error('Не удалось прочитать фото: ' + filename);
         imgFolder.file(filename, b64, { base64: true });
         added.add(filename);
       }
     }
     const content = await zip.generateAsync({ type: 'blob' });
-    const exportResult = await saveFileToDevice(content, `backup_${new Date().toISOString().slice(0,10)}.zip`);
-    if (exportResult && exportResult.status === 'share-menu-closed') {
-      alert('ZIP-архив подготовлен и открыт в меню Android. Важно: Android не сообщает приложению, было ли сохранение завершено или вы нажали «Отмена». Проверьте выбранное приложение или папку, прежде чем считать резервную копию сохранённой. Фотографий в архиве: ' + added.size);
-    } else if (exportResult && exportResult.status === 'prepared-only') {
-      alert('ZIP-архив подготовлен, но не сохранён в выбранное вами место. Фотографий в архиве: ' + added.size);
-    }
+    const res = await saveFileToDevice(content, `backup_${new Date().toISOString().slice(0,10)}.zip`);
+    if (res && res.status === 'share-menu-closed') alert('ZIP подготовлен. Проверьте, сохранился ли он. Фото: ' + added.size);
+    else if (res && res.status === 'prepared-only') alert('ZIP подготовлен, но не сохранён. Фото: ' + added.size);
   } catch (e) { alert('Ошибка архива: ' + (e.message || e)); }
   finally { btn.textContent = '📦 Архив'; btn.disabled = false; }
 };
+
+function validateImportedProducts(value) {
+  if (!Array.isArray(value)) throw new Error('Файл должен содержать список товаров.');
+  const ids = new Set();
+  for (const p of value) {
+    if (!p || typeof p !== 'object' || Array.isArray(p)) throw new Error('Некорректный товар.');
+    if (typeof p.id !== 'string' && typeof p.id !== 'number') throw new Error('Нет ID у товара.');
+    if (!String(p.name || '').trim()) throw new Error('Нет названия у товара.');
+    const id = String(p.id);
+    if (ids.has(id)) throw new Error('Повторяющиеся ID.');
+    ids.add(id);
+    if (p.photoFilenames != null && !Array.isArray(p.photoFilenames)) throw new Error('Неверный список фото у ' + p.name);
+    for (const fn of (p.photoFilenames || [])) {
+      if (typeof fn !== 'string' || !fn || fn.includes('/') || fn.includes('\\') || fn === '.' || fn === '..')
+        throw new Error('Неверное имя файла фото.');
+    }
+  }
+  return value;
+}
+
+// ==========================================
+// ИМПОРТ ZIP / JSON С ВЫБОРОМ "ЗАМЕНИТЬ / ДОБАВИТЬ"
+// ==========================================
+async function readZipOrJson(f) {
+  if (f.name.toLowerCase().endsWith('.zip')) {
+    const zip = await JSZip.loadAsync(await f.arrayBuffer());
+    const dataFile = zip.file('data.json');
+    if (!dataFile) throw new Error('В архиве нет data.json');
+    const importedProducts = validateImportedProducts(JSON.parse(await dataFile.async('text')));
+    const photoMap = new Map();
+    for (const [path, fileObj] of Object.entries(zip.files)) {
+      if (fileObj.dir || !path.startsWith('photos/')) continue;
+      const filename = path.slice('photos/'.length);
+      if (!filename || filename.includes('/') || filename.includes('\\')) throw new Error('Плохое имя фото в архиве.');
+      photoMap.set(filename, fileObj);
+    }
+    // Проверяем, что все фото на месте
+    const required = new Set(importedProducts.flatMap(p => p.photoFilenames || []));
+    for (const filename of required) {
+      if (!photoMap.has(filename)) throw new Error('В архиве нет фото ' + filename);
+    }
+    // Читаем все фото в память (чтобы потом уже не падать)
+    const photoData = new Map();
+    for (const filename of required) photoData.set(filename, await photoMap.get(filename).async('base64'));
+    return { products: importedProducts, photoData };
+  } else {
+    const importedProducts = validateImportedProducts(JSON.parse(await f.text()));
+    return { products: importedProducts, photoData: new Map() };
+  }
+}
+
+function chooseImportMode(importedCount, photosCount, currentCount) {
+  return new Promise(resolve => {
+    const overlay = $('importChoice');
+    $('importChoiceText').innerHTML = `В архиве: <b>${importedCount}</b> товаров, <b>${photosCount}</b> фото.<br>У вас сейчас: <b>${currentCount}</b> товаров.`;
+    const finish = v => { overlay.style.display = 'none'; resolve(v); };
+    $('importAddNew').onclick = () => finish('add-new');
+    $('importAddAll').onclick = () => finish('add-all');
+    $('importReplace').onclick = () => finish('replace');
+    $('importCancel').onclick = () => finish(null);
+    overlay.onclick = e => { if (e.target === overlay) finish(null); };
+    overlay.style.display = 'flex';
+  });
+}
+
+async function applyImport(importedProducts, photoData, mode) {
+  const baseTime = Date.now();
+  let counter = 0;
+
+  if (mode === 'replace') {
+    // Просто перезаписываем
+    for (const [filename, b64] of photoData) await savePhotoBase64(filename, b64);
+    products = importedProducts;
+    await persist();
+    await render();
+    return { added: importedProducts.length, skipped: 0, replaced: true };
+  }
+
+  // Дополнение
+  const existingKeys = new Set(
+    mode === 'add-new'
+      ? products.map(p => (p.name||'').trim().toLowerCase() + '|' + (Number(p.purchasePrice)||0))
+      : []
+  );
+
+  let added = 0, skipped = 0;
+  const newProducts = [];
+
+  for (const p of importedProducts) {
+    if (mode === 'add-new') {
+      const key = (p.name||'').trim().toLowerCase() + '|' + (Number(p.purchasePrice)||0);
+      if (existingKeys.has(key)) { skipped++; continue; }
+      existingKeys.add(key);
+    }
+
+    const newId = String(baseTime + counter++);
+    const newPhotos = [];
+    for (const oldFilename of (p.photoFilenames || [])) {
+      const b64 = photoData.get(oldFilename);
+      if (!b64) continue;
+      const suffix = oldFilename.startsWith(String(p.id)) ? oldFilename.slice(String(p.id).length) : '_0.jpg';
+      const newFilename = newId + suffix;
+      await savePhotoBase64(newFilename, b64);
+      newPhotos.push(newFilename);
+    }
+
+    newProducts.push({
+      ...p,
+      id: newId,
+      photoFilenames: newPhotos
+    });
+    added++;
+  }
+
+  products = [...newProducts, ...products];
+  await persist();
+  await render();
+  return { added, skipped, replaced: false };
+}
 
 $('importBtn').onclick = () => $('importInput').click();
 $('importInput').onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
   const btn = $('importBtn'); btn.textContent = '⏳...'; btn.disabled = true;
   try {
-    if (f.name.toLowerCase().endsWith('.zip')) {
-      const zip = await JSZip.loadAsync(await f.arrayBuffer());
-      const dataFile = zip.file('data.json');
-      if (!dataFile) throw new Error('В архиве нет data.json. Текущие данные не изменены.');
-      const importedProducts = validateImportedProducts(JSON.parse(await dataFile.async('text')));
-      const archivePhotos = new Map();
-      for (const [path, fileObj] of Object.entries(zip.files)) {
-        if (fileObj.dir || !path.startsWith('photos/')) continue;
-        const filename = path.slice('photos/'.length);
-        if (!filename || filename.includes('/') || filename.includes('\\')) throw new Error('В архиве найден недопустимый путь к фотографии.');
-        archivePhotos.set(filename, fileObj);
-      }
-      const requiredPhotos = new Set(importedProducts.flatMap(p => p.photoFilenames || []));
-      for (const filename of requiredPhotos) {
-        if (!archivePhotos.has(filename)) throw new Error('В архиве отсутствует фотография ' + filename + '. Текущие данные не изменены.');
-      }
-      // Сначала проверяем и читаем все фотографии, только затем записываем их.
-      const photoData = [];
-      for (const filename of requiredPhotos) photoData.push([filename, await archivePhotos.get(filename).async('base64')]);
-      for (const [filename, b64] of photoData) await savePhotoBase64(filename, b64);
-      await prefSet('products', JSON.stringify(importedProducts));
-      products = importedProducts;
-      await render();
-      alert('Импорт завершён. Товаров: ' + products.length + ', фотографий: ' + photoData.length);
-    } else {
-      const importedProducts = validateImportedProducts(JSON.parse(await f.text()));
-      await prefSet('products', JSON.stringify(importedProducts));
-      products = importedProducts;
-      await render();
-      alert('Импорт JSON завершён. Товаров: ' + products.length + '. Учти: JSON не содержит сами фотографии. Для восстановления с фото используй ZIP.');
+    const { products: imported, photoData } = await readZipOrJson(f);
+
+    // Если база пуста — импортируем без вопросов
+    if (products.length === 0) {
+      await applyImport(imported, photoData, 'replace');
+      alert('Импорт завершён. Товаров: ' + imported.length + ', фото: ' + photoData.size);
+      return;
     }
-  } catch (err) { alert('Ошибка импорта: ' + (err.message || err) + '\nТекущий список товаров не заменён.'); }
-  finally { btn.textContent = '📥 Импорт'; btn.disabled = false; e.target.value = ''; }
+
+    // Иначе — спрашиваем
+    const mode = await chooseImportMode(imported.length, photoData.size, products.length);
+    if (!mode) return; // отмена
+
+    const result = await applyImport(imported, photoData, mode);
+    if (result.replaced) {
+      alert('Данные заменены.\nТоваров: ' + result.added + ', фото: ' + photoData.size);
+    } else {
+      let msg = 'Добавлено: ' + result.added;
+      if (result.skipped) msg += '\nПропущено дублей: ' + result.skipped;
+      alert('Импорт завершён.\n' + msg);
+    }
+  } catch (err) {
+    alert('Ошибка импорта: ' + (err.message || err) + '\nТекущие данные не изменены.');
+  } finally { btn.textContent = '📥 Импорт'; btn.disabled = false; e.target.value = ''; }
+};
+
+// ==========================================
+// ИМПОРТ ИЗ EXCEL (в дополнение к текущим)
+// ==========================================
+function parseNumLoose(v) {
+  if (v == null || v === '') return 0;
+  if (typeof v === 'number') return isFinite(v) ? v : 0;
+  const s = String(v).replace(/\s+/g, '').replace(/,/g, '.').replace(/[^\d.\-]/g, '');
+  const n = parseFloat(s); return isFinite(n) ? n : 0;
+}
+function parseDateLoose(v) {
+  if (v == null || v === '') return '';
+  if (v instanceof Date && !isNaN(v)) {
+    const y = v.getFullYear(), m = String(v.getMonth()+1).padStart(2,'0'), d = String(v.getDate()).padStart(2,'0');
+    return `${y}-${m}-${d}`;
+  }
+  if (typeof v === 'number' && v > 25000 && v < 80000) {
+    const d = new Date((v - 25569) * 86400 * 1000);
+    if (!isNaN(d)) {
+      const y = d.getUTCFullYear(), mo = String(d.getUTCMonth()+1).padStart(2,'0'), da = String(d.getUTCDate()).padStart(2,'0');
+      return `${y}-${mo}-${da}`;
+    }
+  }
+  const s = String(v).trim();
+  let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (m) return `${m[1]}-${String(m[2]).padStart(2,'0')}-${String(m[3]).padStart(2,'0')}`;
+  m = s.match(/^(\d{1,2})[.\/](\d{1,2})[.\/](\d{2,4})/);
+  if (m) { let y = m[3]; if (y.length === 2) y = '20' + y; return `${y}-${String(m[2]).padStart(2,'0')}-${String(m[1]).padStart(2,'0')}`; }
+  return '';
+}
+function mapStatusLoose(v) {
+  const valid = ['оформлена доставка','передан в службу доставки','в пункте выдачи','получен','самовывоз оформлен','самовывоз получен'];
+  if (v == null || v === '') return 'оформлена доставка';
+  const s = String(v).toLowerCase().trim();
+  if (valid.includes(s)) return s;
+  if (s.includes('самовывоз') && s.includes('получ')) return 'самовывоз получен';
+  if (s.includes('самовывоз')) return 'самовывоз оформлен';
+  if (s.includes('получ')) return 'получен';
+  if (s.includes('пвз') || s.includes('пункт') || s.includes('выдач')) return 'в пункте выдачи';
+  if (s.includes('передан') || s.includes('служб') || s.includes('пути')) return 'передан в службу доставки';
+  return 'оформлена доставка';
+}
+function buildColumnMapping(headers) {
+  const m = {}; const used = new Set();
+  const n = v => String(v == null ? '' : v).toLowerCase().trim();
+  const rules = [
+    ['name', ['название','наименование','товар','name'], ['назван','наимен']],
+    ['purchasePrice', ['покупка','закупка','цена покупки','цена закупки','purchase'], ['покупк','закупк']],
+    ['salePrice', ['продажа','цена продажи','sale','sell'], ['продаж']],
+    ['avitoCommission', ['комиссия авито','авито','avito'], ['авито','avito']],
+    ['friendCommission', ['комиссия родственников/друзей','комиссия родственникам/друзьям','комиссия друзьям','комиссия родственников'], ['комисс']],
+    ['orderDate', ['дата оформления','оформлен'], ['оформл']],
+    ['receiveDate', ['дата получения','получен'], ['получен']],
+    ['status', ['статус','status'], []],
+    ['seller', ['продавец','seller'], ['прод']],
+    ['notes', ['заметки','комментарий','notes','comment'], ['замет','коммент']],
+    ['avitoUrl', ['ссылка','url'], ['ссылк','url']]
+  ];
+  rules.forEach(([f, ex, pt]) => headers.forEach((h,i) => {
+    if (m[f] !== undefined || used.has(i)) return;
+    if (ex.some(e => n(h) === e)) { m[f] = i; used.add(i); }
+  }));
+  rules.forEach(([f, ex, pt]) => {
+    if (m[f] !== undefined) return;
+    headers.forEach((h,i) => {
+      if (used.has(i)) return;
+      if (pt.some(p => n(h).includes(p))) { m[f] = i; used.add(i); }
+    });
+  });
+  return m;
+}
+
+$('excelImportBtn').onclick = () => $('excelInput').click();
+$('excelInput').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  e.target.value = '';
+  try {
+    if (typeof XLSX === 'undefined') {
+      alert('Библиотека Excel не загружена. Убедитесь, что xlsx.full.min.js лежит в папке www.');
+      return;
+    }
+    const buf = await f.arrayBuffer();
+    const wb = XLSX.read(buf, { type: 'array', cellDates: true });
+    const sheet = wb.Sheets[wb.SheetNames[0]];
+    if (!sheet) throw new Error('В файле нет листов.');
+    const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, raw: true, cellDates: true, defval: '' });
+    if (rows.length < 2) throw new Error('Слишком мало строк.');
+    const headers = rows[0].map(h => String(h == null ? '' : h).trim());
+    const mapping = buildColumnMapping(headers);
+    if (mapping.name === undefined) throw new Error('Не найден столбец «Название».');
+
+    const parsed = [];
+    for (let i = 1; i < rows.length; i++) {
+      const row = rows[i];
+      if (!row || row.every(c => c === '' || c == null)) continue;
+      const name = String(row[mapping.name] == null ? '' : row[mapping.name]).trim();
+      if (!name) continue;
+      parsed.push({
+        name,
+        purchasePrice: mapping.purchasePrice !== undefined ? parseNumLoose(row[mapping.purchasePrice]) : 0,
+        salePrice: mapping.salePrice !== undefined ? parseNumLoose(row[mapping.salePrice]) : 0,
+        avitoCommission: mapping.avitoCommission !== undefined ? parseNumLoose(row[mapping.avitoCommission]) : 0,
+        friendCommission: mapping.friendCommission !== undefined ? parseNumLoose(row[mapping.friendCommission]) : 0,
+        orderDate: mapping.orderDate !== undefined ? parseDateLoose(row[mapping.orderDate]) : '',
+        receiveDate: mapping.receiveDate !== undefined ? parseDateLoose(row[mapping.receiveDate]) : '',
+        status: mapping.status !== undefined ? mapStatusLoose(row[mapping.status]) : 'оформлена доставка',
+        seller: mapping.seller !== undefined ? String(row[mapping.seller] == null ? '' : row[mapping.seller]).trim() : '',
+        notes: mapping.notes !== undefined ? String(row[mapping.notes] == null ? '' : row[mapping.notes]).trim() : '',
+        avitoUrl: mapping.avitoUrl !== undefined ? String(row[mapping.avitoUrl] == null ? '' : row[mapping.avitoUrl]).trim() : ''
+      });
+    }
+
+    if (parsed.length === 0) throw new Error('Не найдено ни одной записи.');
+
+    const btn = $('excelImportBtn'); btn.textContent = '⏳...'; btn.disabled = true;
+    try {
+      const baseTime = Date.now();
+      let counter = 0;
+      const existingKeys = new Set(products.map(p => (p.name||'').trim().toLowerCase() + '|' + (Number(p.purchasePrice)||0)));
+      const newProducts = []; let added = 0, skipped = 0;
+      for (const p of parsed) {
+        const key = p.name.trim().toLowerCase() + '|' + (Number(p.purchasePrice)||0);
+        if (existingKeys.has(key)) { skipped++; continue; }
+        existingKeys.add(key);
+        newProducts.push({
+          id: String(baseTime + counter++),
+          name: p.name,
+          purchasePrice: p.purchasePrice,
+          salePrice: p.salePrice,
+          avitoCommission: p.avitoCommission,
+          friendCommission: p.friendCommission,
+          orderDate: p.orderDate,
+          receiveDate: p.receiveDate,
+          status: p.status,
+          seller: p.seller,
+          notes: p.notes,
+          photoFilenames: []
+        });
+        added++;
+      }
+      if (added === 0) { alert('Все товары из файла уже есть в базе.'); return; }
+      products = [...newProducts, ...products];
+      await persist();
+      await render();
+      alert('Импорт из Excel завершён.\nДобавлено: ' + added + (skipped ? '\nПропущено дублей: ' + skipped : '') + '\n\n⚠️ Фото в Excel нет — их нужно добавить отдельно (через скрипт-помощник).');
+    } finally {
+      btn.textContent = '📊 Из Excel'; btn.disabled = false;
+    }
+  } catch (err) {
+    alert('Ошибка импорта из Excel: ' + (err.message || err));
+  }
 };
 
 $('search').oninput = render;
@@ -802,10 +916,7 @@ $('sortOrder').onchange = render;
   render();
 })();
 </script>
-
 <script>
-  // ВАЖНО: Отключаем Service Worker в APK (Android), чтобы не ломалось приложение.
-  // Включаем его только в браузере (iPhone PWA).
   if (!isCapacitor && 'serviceWorker' in navigator) {
     window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(e => console.log('SW error', e)));
   }
