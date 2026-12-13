@@ -5,13 +5,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <title>Учёт товаров</title>
 
-<!-- НАСТРОЙКИ ДЛЯ УСТАНОВКИ НА IPHONE (PWA) -->
 <link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Товары">
 
-<!-- Локальное подключение JSZip для работы офлайн -->
 <script src="jszip.min.js"></script>
 <style>
 *{box-sizing:border-box;font-family:-apple-system,system-ui,Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
@@ -22,14 +20,12 @@ h1{margin:0 0 16px;font-size:20px;font-weight:700;color:#111}
 .form-group label { font-size: 13px; color: #666; margin-bottom: 6px; font-weight: 500; }
 input, select, textarea { width: 100%; padding: 12px 14px; border: 1.5px solid transparent; background:#f5f6f8; border-radius: 10px; font-size: 15px; font-family: inherit; outline: none; margin-bottom: 0; color: #1a1a1a; transition: all 0.2s; }
 input:focus, select:focus { border-color: #1877f2; background:#fff; box-shadow: 0 0 0 3px rgba(24,119,242,0.1); }
-
 .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; align-items: end; }
 .form-row .form-group { margin-bottom: 0; }
 button{cursor:pointer;border:none;border-radius:10px;padding:12px 16px;font-size:15px;background:#e4e6eb;color:#1a1a1a;font-family:inherit;font-weight:600;transition:filter 0.2s}
 button.primary{background:#1877f2;color:#fff;width:100%;box-shadow:0 4px 12px rgba(24,119,242,0.2)}
 button:active { filter: brightness(0.9); }
 button:disabled { opacity: 0.6; cursor: not-allowed; }
-
 .photo-row{display:flex;gap:10px;align-items:center;margin-bottom:10px;flex-wrap:wrap}
 .photo-previews{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
 .preview-img{width:64px;height:64px;border-radius:10px;object-fit:cover;border:1px solid #eee;position:relative;box-shadow:0 2px 4px rgba(0,0,0,.05)}
@@ -37,12 +33,10 @@ button:disabled { opacity: 0.6; cursor: not-allowed; }
 .preview-img .del-photo{position:absolute;top:-6px;right:-6px;background:#fa3e3e;color:#fff;border-radius:50%;width:20px;height:20px;font-size:12px;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;box-shadow:0 2px 4px rgba(0,0,0,.2)}
 .clip{font-size:24px;background:#f5f6f8;border:2px dashed #ccc;border-radius:10px;width:56px;height:56px;display:flex;align-items:center;justify-content:center;padding:0;color:#666}
 #photoInput,#importInput{display:none}
-
 .profit-box{background:#e8f5e9;border:1.5px solid #c8e6c9;padding:14px;border-radius:12px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:center}
 .profit-box.neg{background:#ffebee;border-color:#ffcdd2}
 .profit-box span:first-child { font-weight: 600; color: #444; font-size:15px; }
 .profit-box #profitDisplay { font-weight: 800; font-size: 22px; }
-
 .items{display:flex;flex-direction:column;gap:12px}
 .item{display:flex;gap:12px;padding:14px;border:1px solid #f0f0f0;border-radius:14px;align-items:flex-start;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.02); cursor: pointer; transition: transform 0.1s;}
 .item:active { transform: scale(0.99); }
@@ -56,54 +50,26 @@ button:disabled { opacity: 0.6; cursor: not-allowed; }
 .profit{font-weight:800;font-size:16px}
 .profit.pos{color:#2e7d32}.profit.neg{color:#c62828}
 .row-actions{margin-top:8px;display:flex;gap:6px; pointer-events: auto;}
-
-.action-btn {
-  width: 34px; height: 34px; border-radius: 50%;
-  display: inline-flex; align-items: center; justify-content: center;
-  font-size: 16px; padding: 0; background: #f0f2f5; color: #555;
-  transition: background 0.2s;
-}
+.action-btn { width: 34px; height: 34px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 16px; padding: 0; background: #f0f2f5; color: #555; transition: background 0.2s; }
 .action-btn.edit-btn { color: #1877f2; }
 .action-btn.del-btn { color: #fa3e3e; }
 .action-btn:active { background: #e4e6eb; }
-
-.status-badge {
-  display: inline-block; padding: 4px 10px; border-radius: 20px;
-  font-size: 12px; font-weight: 700; letter-spacing: 0.2px;
-}
+.status-badge { display: inline-block; padding: 4px 10px; border-radius: 20px; font-size: 12px; font-weight: 700; letter-spacing: 0.2px; }
 .status-badge.green { background: #e8f5e9; color: #2e7d32; }
 .status-badge.yellow { background: #fff3e0; color: #e65100; }
-
 .empty{text-align:center;color:#999;padding:40px 0;font-size:15px}
-
-.sticky-footer {
-  position: fixed; bottom: 0; left: 0; right: 0;
-  background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px);
-  padding: 14px 20px; box-shadow: 0 -4px 16px rgba(0,0,0,.06);
-  display: flex; justify-content: space-between; align-items: center;
-  z-index: 100; border-top: 1px solid #eaeaea;
-}
+.sticky-footer { position: fixed; bottom: 0; left: 0; right: 0; background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px); padding: 14px 20px; box-shadow: 0 -4px 16px rgba(0,0,0,.06); display: flex; justify-content: space-between; align-items: center; z-index: 100; border-top: 1px solid #eaeaea; }
 .stats { display: flex; justify-content: space-between; width: 100%; align-items: center; }
 .stats span { font-size: 13px; color: #666; }
 .stats b { color: #1a1a1a; font-size: 15px; }
 .stats .total-profit b { font-size: 18px; }
-
 .toolbar{display:flex;gap:8px;flex-wrap:wrap}
 .toolbar button{flex:1;min-width:100px;font-size:14px;padding:10px 12px}
 #lightbox{position:fixed;inset:0;background:rgba(0,0,0,.95);z-index:999;display:none;flex-direction:column;align-items:center;justify-content:center;padding:20px}
 #lightbox img{max-width:100%;max-height:85vh;border-radius:12px;margin-bottom:15px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
 #lightbox-close{color:#fff;background:#333;border:none;padding:12px 24px;border-radius:10px;font-size:15px}
-
-#detailModal {
-  position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 200;
-  display: none; align-items: flex-end; justify-content: center;
-  backdrop-filter: blur(2px);
-}
-.detail-content {
-  background: #fff; width: 100%; max-width: 600px; max-height: 90vh;
-  border-radius: 20px 20px 0 0; padding: 20px; overflow-y: auto;
-  animation: slideUp 0.3s ease-out;
-}
+#detailModal { position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 200; display: none; align-items: flex-end; justify-content: center; backdrop-filter: blur(2px); }
+.detail-content { background: #fff; width: 100%; max-width: 600px; max-height: 90vh; border-radius: 20px 20px 0 0; padding: 20px; overflow-y: auto; animation: slideUp 0.3s ease-out; }
 @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
 .detail-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
 .detail-header h2 { margin: 0; font-size: 20px; }
@@ -230,8 +196,54 @@ button:disabled { opacity: 0.6; cursor: not-allowed; }
 </div>
 
 <script>
-const { Filesystem, Preferences } = Capacitor.Plugins;
-const Share = Capacitor.Plugins.Share || null; 
+// ==========================================
+// АДАПТЕР ДЛЯ РАБОТЫ И В APK, И В БРАУЗЕРЕ
+// ==========================================
+const isCapacitor = typeof Capacitor !== 'undefined' && Capacitor.Plugins;
+const FS = isCapacitor ? Capacitor.Plugins.Filesystem : null;
+const Prefs = isCapacitor ? Capacitor.Plugins.Preferences : null;
+const Share = isCapacitor ? (Capacitor.Plugins.Share || null) : null;
+
+// Простая обертка для IndexedDB (для браузера)
+function openDB() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open('ProductAppDB', 1);
+    req.onupgradeneeded = (e) => {
+      if (!e.target.result.objectStoreNames.contains('photos')) {
+        e.target.result.createObjectStore('photos');
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+async function dbPut(key, value) {
+  const db = await openDB();
+  return new Promise((res, rej) => {
+    const tx = db.transaction('photos', 'readwrite');
+    tx.objectStore('photos').put(value, key);
+    tx.oncomplete = res;
+    tx.onerror = rej;
+  });
+}
+async function dbGet(key) {
+  const db = await openDB();
+  return new Promise((res, rej) => {
+    const tx = db.transaction('photos', 'readonly');
+    const req = tx.objectStore('photos').get(key);
+    req.onsuccess = () => res(req.result);
+    req.onerror = rej;
+  });
+}
+
+async function prefGet(key) {
+  if (Prefs) return (await Prefs.get({ key })).value;
+  return localStorage.getItem(key);
+}
+async function prefSet(key, value) {
+  if (Prefs) return await Prefs.set({ key, value });
+  localStorage.setItem(key, value);
+}
 
 const $ = id => document.getElementById(id);
 const fmt = n => Number(n||0).toLocaleString('ru-RU',{maximumFractionDigits:2});
@@ -241,11 +253,11 @@ let products = [];
 let currentPhotoFiles = [];
 
 async function loadProducts() {
-  const r = await Preferences.get({ key: 'products' });
-  products = r.value ? JSON.parse(r.value) : [];
+  const val = await prefGet('products');
+  products = val ? JSON.parse(val) : [];
 }
 async function persist() {
-  await Preferences.set({ key: 'products', value: JSON.stringify(products) });
+  await prefSet('products', JSON.stringify(products));
 }
 
 function compressImage(file, maxSize = 800, quality = 0.6) {
@@ -264,8 +276,7 @@ function compressImage(file, maxSize = 800, quality = 0.6) {
         canvas.width = width; canvas.height = height;
         const ctx = canvas.getContext('2d');
         ctx.drawImage(img, 0, 0, width, height);
-        const dataUrl = canvas.toDataURL('image/jpeg', quality);
-        resolve(dataUrl.split(',')[1]);
+        resolve(canvas.toDataURL('image/jpeg', quality).split(',')[1]);
       };
       img.onerror = reject;
     };
@@ -273,19 +284,30 @@ function compressImage(file, maxSize = 800, quality = 0.6) {
   });
 }
 
-async function savePhoto(file, filename) {
-  try { await Filesystem.mkdir({ path: 'photos', directory: 'DATA', recursive: true }); } catch (e) {}
-  const compressedB64 = await compressImage(file);
-  await Filesystem.writeFile({ path: `photos/${filename}`, data: compressedB64, directory: 'DATA', recursive: true });
+async function savePhotoBase64(filename, b64) {
+  if (isCapacitor) {
+    try { await FS.mkdir({ path: 'photos', directory: 'DATA', recursive: true }); } catch (e) {}
+    await FS.writeFile({ path: `photos/${filename}`, data: b64, directory: 'DATA', recursive: true });
+  } else {
+    await dbPut('photo_' + filename, b64);
+  }
 }
 
 async function getPhotoUrl(filename) {
   try {
-    const r = await Filesystem.readFile({ path: `photos/${filename}`, directory: 'DATA' });
-    return `data:image/jpeg;base64,${r.data}`;
+    if (isCapacitor) {
+      const r = await FS.readFile({ path: `photos/${filename}`, directory: 'DATA' });
+      return `data:image/jpeg;base64,${r.data}`;
+    } else {
+      const b64 = await dbGet('photo_' + filename);
+      return b64 ? `data:image/jpeg;base64,${b64}` : null;
+    }
   } catch { return null; }
 }
 
+// ==========================================
+// UI ЛОГИКА (практически без изменений)
+// ==========================================
 $('clipBtn').onclick = () => $('photoInput').click();
 $('photoInput').onchange = e => {
   const files = e.target.files;
@@ -351,7 +373,8 @@ $('saveBtn').onclick = async () => {
       const item = currentPhotoFiles[i];
       if (item.isNew) {
         const filename = `${id}_${Date.now()}_${i}.jpg`;
-        await savePhoto(item.file, filename);
+        const b64 = await compressImage(item.file);
+        await savePhotoBase64(filename, b64);
         savedFilenames.push(filename);
       } else {
         savedFilenames.push(item.originalFilename);
@@ -396,52 +419,3 @@ function clearForm() {
   currentPhotoFiles.forEach(item => { if (item.url.startsWith('blob:')) URL.revokeObjectURL(item.url); });
   currentPhotoFiles = [];
   renderPhotoPreviews();
-  calculateProfit();
-}
-
-async function editItem(id) {
-  const p = products.find(x => x.id === id);
-  if (!p) return;
-  $('editId').value = p.id;
-  $('name').value = p.name;
-  $('purchasePrice').value = p.purchasePrice;
-  $('salePrice').value = p.salePrice;
-  $('avitoCommission').value = p.avitoCommission || '';
-  $('friendCommission').value = p.friendCommission || '';
-  $('orderDate').value = p.orderDate || '';
-  $('receiveDate').value = p.receiveDate || '';
-  $('status').value = p.status || 'оформлена доставка';
-  $('seller').value = p.seller || '';
-  $('notes').value = p.notes || '';
-  
-  currentPhotoFiles.forEach(item => { if (item.url.startsWith('blob:')) URL.revokeObjectURL(item.url); });
-  currentPhotoFiles = [];
-  if (p.photoFilenames) {
-    for (const filename of p.photoFilenames) {
-      const url = await getPhotoUrl(filename);
-      if (url) currentPhotoFiles.push({ url: url, isNew: false, originalFilename: filename });
-    }
-  }
-  renderPhotoPreviews();
-  calculateProfit();
-  $('saveBtn').textContent = 'Обновить товар';
-  window.scrollTo({ top: 0, behavior: 'smooth' });
-}
-
-async function deleteItem(id) {
-  if (!confirm('Удалить товар?')) return;
-  products = products.filter(x => x.id !== id);
-  await persist();
-  render();
-}
-
-async function openDetails(id) {
-  const p = products.find(x => x.id === id);
-  if (!p) return;
-  
-  const profit = p.salePrice - p.purchasePrice - (p.avitoCommission||0) - (p.friendCommission||0);
-  const dateAdded = new Date(Number(p.id)).toLocaleString('ru-RU', {
-    day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit'
-  });
-  
-  const isRec
