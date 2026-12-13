@@ -387,7 +387,7 @@ async function openGallery(product) {
 }
 $('lightbox-close').onclick = () => $('lightbox').style.display = 'none';
 
-// --- Экспорт / Импорт ---
+// --- ЭКСПОРТ (С ИСПОЛЬЗОВАНИЕМ files: [...]) ---
 $('exportCsv').onclick = async () => {
   const rows = [['Название','Покупка','Продажа','Комиссия Авито','Комиссия друзьям','Прибыль','Дата оформления','Дата получения','Статус','Продавец','Заметки']];
   products.forEach(p => {
@@ -402,9 +402,13 @@ $('exportCsv').onclick = async () => {
     const fileUri = await Filesystem.getUri({ path: fileName, directory: 'CACHE' });
     
     if (Share) {
-      await Share.share({ title: 'Экспорт', url: fileUri.uri, dialogTitle: 'Куда сохранить CSV?' });
+      // ИСПОЛЬЗУЕМ files ВМЕСТО url ДЛЯ ПРАВИЛЬНОГО СОХРАНЕНИЯ
+      await Share.share({ 
+        title: 'Экспорт', 
+        files: [fileUri.uri], 
+        dialogTitle: 'Куда сохранить CSV?' 
+      });
     } else {
-      // Если плагин Share не сработал, сохраняем напрямую в документы
       await Filesystem.writeFile({ path: fileName, data: btoa(unescape(encodeURIComponent(csv))), directory: 'DOCUMENTS', recursive: true });
       alert('Файл сохранен в папку "Документы"');
     }
@@ -419,7 +423,12 @@ $('exportJson').onclick = async () => {
     const fileUri = await Filesystem.getUri({ path: fileName, directory: 'CACHE' });
     
     if (Share) {
-      await Share.share({ title: 'Бэкап', url: fileUri.uri, dialogTitle: 'Куда сохранить JSON?' });
+      // ИСПОЛЬЗУЕМ files ВМЕСТО url ДЛЯ ПРАВИЛЬНОГО СОХРАНЕНИЯ
+      await Share.share({ 
+        title: 'Бэкап', 
+        files: [fileUri.uri], 
+        dialogTitle: 'Куда сохранить JSON?' 
+      });
     } else {
       await Filesystem.writeFile({ path: fileName, data: btoa(unescape(encodeURIComponent(json))), directory: 'DOCUMENTS', recursive: true });
       alert('Файл сохранен в папку "Документы"');
