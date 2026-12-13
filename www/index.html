@@ -387,7 +387,7 @@ async function openGallery(product) {
 }
 $('lightbox-close').onclick = () => $('lightbox').style.display = 'none';
 
-// --- ЭКСПОРТ (С ИСПОЛЬЗОВАНИЕМ files: [...]) ---
+// --- ЭКСПОРТ (ИСПРАВЛЕНО: Английские имена файлов + url) ---
 $('exportCsv').onclick = async () => {
   const rows = [['Название','Покупка','Продажа','Комиссия Авито','Комиссия друзьям','Прибыль','Дата оформления','Дата получения','Статус','Продавец','Заметки']];
   products.forEach(p => {
@@ -395,17 +395,18 @@ $('exportCsv').onclick = async () => {
     rows.push([p.name, p.purchasePrice, p.salePrice, p.avitoCommission||0, p.friendCommission||0, profit, p.orderDate||'', p.receiveDate||'', p.status||'', p.seller||'', p.notes||'']);
   });
   const csv = '\ufeff' + rows.map(r => r.map(c => `"${String(c).replace(/"/g,'""')}"`).join(';')).join('\r\n');
-  const fileName = `товары_${new Date().toISOString().slice(0,10)}.csv`;
+  
+  // Имя файла только латиницей!
+  const fileName = `products_${new Date().toISOString().slice(0,10)}.csv`;
 
   try {
     await Filesystem.writeFile({ path: fileName, data: btoa(unescape(encodeURIComponent(csv))), directory: 'CACHE', recursive: true });
     const fileUri = await Filesystem.getUri({ path: fileName, directory: 'CACHE' });
     
     if (Share) {
-      // ИСПОЛЬЗУЕМ files ВМЕСТО url ДЛЯ ПРАВИЛЬНОГО СОХРАНЕНИЯ
       await Share.share({ 
         title: 'Экспорт', 
-        files: [fileUri.uri], 
+        url: fileUri.uri, // Используем url вместо files
         dialogTitle: 'Куда сохранить CSV?' 
       });
     } else {
@@ -418,15 +419,15 @@ $('exportCsv').onclick = async () => {
 $('exportJson').onclick = async () => {
   const json = JSON.stringify(products, null, 2);
   const fileName = `backup_${new Date().toISOString().slice(0,10)}.json`;
+  
   try {
     await Filesystem.writeFile({ path: fileName, data: btoa(unescape(encodeURIComponent(json))), directory: 'CACHE', recursive: true });
     const fileUri = await Filesystem.getUri({ path: fileName, directory: 'CACHE' });
     
     if (Share) {
-      // ИСПОЛЬЗУЕМ files ВМЕСТО url ДЛЯ ПРАВИЛЬНОГО СОХРАНЕНИЯ
       await Share.share({ 
         title: 'Бэкап', 
-        files: [fileUri.uri], 
+        url: fileUri.uri, // Используем url
         dialogTitle: 'Куда сохранить JSON?' 
       });
     } else {
