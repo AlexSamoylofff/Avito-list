@@ -4,7 +4,6 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <title>Учёт товаров</title>
-<!-- Локальное подключение JSZip для работы офлайн -->
 <script src="jszip.min.js"></script>
 <style>
 *{box-sizing:border-box;font-family:-apple-system,system-ui,Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
@@ -87,7 +86,6 @@ button:disabled { opacity: 0.6; cursor: not-allowed; }
 #lightbox img{max-width:100%;max-height:85vh;border-radius:12px;margin-bottom:15px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
 #lightbox-close{color:#fff;background:#333;border:none;padding:12px 24px;border-radius:10px;font-size:15px}
 
-/* МОДАЛЬНОЕ ОКНО ДЕТАЛЕЙ */
 #detailModal {
   position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 200;
   display: none; align-items: flex-end; justify-content: center;
@@ -429,7 +427,6 @@ async function deleteItem(id) {
   render();
 }
 
-// --- ФУНКЦИЯ ОТКРЫТИЯ ДЕТАЛЕЙ ---
 async function openDetails(id) {
   const p = products.find(x => x.id === id);
   if (!p) return;
@@ -662,7 +659,7 @@ async function render() {
 
 $('lightbox-close').onclick = () => $('lightbox').style.display = 'none';
 
-// Экспорт / импорт
+// === ЭКСПОРТ / ИМПОРТ ===
 $('exportJson').onclick = async () => {
   if (products.length === 0) { alert('Нет данных для экспорта'); return; }
   const btn = $('exportJson'); const oldText = btn.textContent;
@@ -685,8 +682,14 @@ $('exportJson').onclick = async () => {
     const zipName = `backup_${new Date().toISOString().slice(0,10)}.zip`;
     await Filesystem.writeFile({ path: zipName, data: content, directory: 'CACHE', recursive: true });
     const fileUri = await Filesystem.getUri({ path: zipName, directory: 'CACHE' });
-    if (Share) await Share.share({ title: 'Архив с фото', url: fileUri.uri, dialogTitle: 'Куда сохранить архив?' });
-    else alert('Архив создан!');
+    
+    if (Share) {
+      try {
+        await Share.share({ title: 'Архив с фото', url: fileUri.uri, dialogTitle: 'Куда сохранить архив?' });
+      } catch (shareErr) { /* Игнорируем отмену, файл уже в кэше */ }
+    } else {
+      alert('Архив создан во временной папке!');
+    }
   } catch (e) { alert('Ошибка создания архива: ' + e.message); }
   finally { btn.textContent = oldText; btn.disabled = false; }
 };
@@ -700,12 +703,20 @@ $('exportCsv').onclick = async () => {
   });
   const csv = '\ufeff' + rows.map(r => r.map(c => `"${String(c).replace(/"/g,'""')}"`).join(';')).join('\r\n');
   const fileName = `products_${new Date().toISOString().slice(0,10)}.csv`;
+  
   try {
     await Filesystem.writeFile({ path: fileName, data: btoa(unescape(encodeURIComponent(csv))), directory: 'CACHE', recursive: true });
     const fileUri = await Filesystem.getUri({ path: fileName, directory: 'CACHE' });
-    if (Share) await Share.share({ title: 'Экспорт в Excel', url: fileUri.uri, dialogTitle: 'Куда сохранить файл?' });
-    else await Filesystem.writeFile({ path: fileName, data: btoa(unescape(encodeURIComponent(csv))), directory: 'DOCUMENTS', recursive: true });
-  } catch (e) { alert('Ошибка: ' + e.message); }
+    
+    if (Share) {
+      try {
+        await Share.share({ title: 'Экспорт в Excel', url: fileUri.uri, dialogTitle: 'Куда сохранить файл?' });
+      } catch (shareErr) { /* Игнорируем отмену, файл уже в кэше */ }
+    } else {
+      await Filesystem.writeFile({ path: fileName, data: btoa(unescape(encodeURIComponent(csv))), directory: 'DOCUMENTS', recursive: true });
+      alert('Файл сохранён в папку "Документы"');
+    }
+  } catch (e) { alert('Ошибка сохранения: ' + e.message); }
 };
 
 $('importBtn').onclick = () => $('importInput').click();
