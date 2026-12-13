@@ -4,6 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <title>Учёт товаров</title>
+<!-- Подключаем библиотеку для создания ZIP-архивов -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <style>
 *{box-sizing:border-box;font-family:-apple-system,system-ui,Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:#f0f2f5;padding:12px;color:#1a1a1a;font-size:15px}
@@ -17,6 +19,7 @@ input:focus, select:focus { border-color: #1877f2; }
 .form-row .form-group { margin-bottom: 0; }
 button{cursor:pointer;border:none;border-radius:8px;padding:11px 16px;font-size:14px;background:#e4e6eb;color:#1a1a1a;font-family:inherit}
 button.primary{background:#1877f2;color:#fff;font-weight:600;width:100%}
+button:disabled { opacity: 0.6; cursor: not-allowed; }
 .photo-row{display:flex;gap:10px;align-items:center;margin-bottom:10px;flex-wrap:wrap}
 .photo-previews{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
 .preview-img{width:60px;height:60px;border-radius:6px;object-fit:cover;border:1px solid #ddd;position:relative}
@@ -58,7 +61,7 @@ button.primary{background:#1877f2;color:#fff;font-weight:600;width:100%}
 <div class="photo-row">
 <button class="clip" id="clipBtn">📎</button>
 <input type="file" id="photoInput" accept="image/*" multiple>
-<span style="font-size:13px;color:#666">Добавить фото (можно несколько)</span>
+<span style="font-size:13px;color:#666">Добавить фото (сжимаются автоматически)</span>
 </div>
 <div class="photo-previews" id="photoPreviews"></div>
 
@@ -101,15 +104,46 @@ button.primary{background:#1877f2;color:#fff;font-weight:600;width:100%}
 
 <div class="card">
 <div class="toolbar">
-<button id="exportCsv">📊 CSV</button>
-<button id="exportJson">💾 JSON</button>
+<button id="exportCsv">📊 Excel</button>
+<button id="exportJson">📦 Архив</button>
 <button id="importBtn">📥 Импорт</button>
 </div>
-<input type="file" id="importInput" accept=".json,application/json" style="display:none">
+<input type="file" id="importInput" accept=".json,.zip,application/json,application/zip" style="display:none">
 </div>
+
+<!-- БЛОК ПОИСКА И СОРТИРОВКИ -->
 <div class="card">
-<div class="form-group" style="margin-bottom:0;"><input type="text" id="search" placeholder="🔍 Поиск по названию или продавцу..."></div>
+  <div class="form-group" style="margin-bottom: 10px;">
+    <input type="text" id="search" placeholder="🔍 Поиск по названию или продавцу...">
+  </div>
+  <div class="form-row" style="margin-bottom: 0;">
+    <div class="form-group">
+      <label>Сортировать по:</label>
+      <select id="sortField">
+        <option value="id">Дате добавления</option>
+        <option value="name">Названию</option>
+        <option value="profit">Прибыли</option>
+        <option value="purchasePrice">Цене покупки</option>
+        <option value="salePrice">Цене продажи</option>
+        <option value="avitoCommission">Комиссии Авито</option>
+        <option value="friendCommission">Комиссии друзьям</option>
+        <option value="orderDate">Дате оформления</option>
+        <option value="receiveDate">Дате получения</option>
+        <option value="status">Статусу</option>
+        <option value="seller">Продавцу</option>
+        <option value="notes">Заметкам</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Направление:</label>
+      <select id="sortOrder">
+        <option value="desc">По убыванию</option>
+        <option value="asc">По возрастанию</option>
+      </select>
+    </div>
+  </div>
 </div>
+
 <div class="card">
 <div class="stats" id="stats"></div>
 <div class="items" id="itemsList"></div>
@@ -121,7 +155,6 @@ button.primary{background:#1877f2;color:#fff;font-weight:600;width:100%}
 </div>
 
 <script>
-// Безопасное подключение плагинов
 const { Filesystem, Preferences } = Capacitor.Plugins;
 const Share = Capacitor.Plugins.Share || null; 
 
@@ -139,22 +172,49 @@ async function loadProducts() {
 async function persist() {
   await Preferences.set({ key: 'products', value: JSON.stringify(products) });
 }
-function fileToBase64(file) {
-  return new Promise((res, rej) => {
-    const r = new FileReader();
-    r.onload = () => res(r.result.split(',')[1]);
-    r.onerror = rej;
-    r.readAsDataURL(file);
+
+// --- СЖАТИЕ ФОТО ПЕРЕД СОХРАНЕНИЕМ ---
+function compressImage(file, maxSize = 800, quality = 0.6) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.readAsDataURL(file);
+    reader.onload = event => {
+      const img = new Image();
+      img.src = event.target.result;
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        let width = img.width;
+        let height = img.height;
+        
+        if (width > height && width > maxSize) {
+          height *= maxSize / width;
+          width = maxSize;
+        } else if (height > maxSize) {
+          width *= maxSize / height;
+          height = maxSize;
+        }
+        
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, width, height);
+        
+        const dataUrl = canvas.toDataURL('image/jpeg', quality);
+        resolve(dataUrl.split(',')[1]);
+      };
+      img.onerror = reject;
+    };
+    reader.onerror = reject;
   });
 }
 
-async function savePhoto(blob, filename) {
+async function savePhoto(file, filename) {
   try {
     await Filesystem.mkdir({ path: 'photos', directory: 'DATA', recursive: true });
   } catch (e) { /* Игнорируем, если папка есть */ }
 
-  const b64 = await fileToBase64(blob);
-  await Filesystem.writeFile({ path: `photos/${filename}`, data: b64, directory: 'DATA', recursive: true });
+  const compressedB64 = await compressImage(file);
+  await Filesystem.writeFile({ path: `photos/${filename}`, data: compressedB64, directory: 'DATA', recursive: true });
 }
 
 async function getPhotoUrl(filename) {
@@ -221,46 +281,54 @@ $('saveBtn').onclick = async () => {
   const name = $('name').value.trim();
   if (!name) { alert('Введите название'); return; }
   
-  const editId = $('editId').value;
-  const id = editId || Date.now().toString();
-  const savedFilenames = [];
+  $('saveBtn').textContent = 'Сохранение...';
+  $('saveBtn').disabled = true;
 
-  for (let i = 0; i < currentPhotoFiles.length; i++) {
-    const item = currentPhotoFiles[i];
-    if (item.isNew) {
-      const filename = `${id}_${Date.now()}_${i}.jpg`;
-      try {
+  try {
+    const editId = $('editId').value;
+    const id = editId || Date.now().toString();
+    const savedFilenames = [];
+
+    for (let i = 0; i < currentPhotoFiles.length; i++) {
+      const item = currentPhotoFiles[i];
+      if (item.isNew) {
+        const filename = `${id}_${Date.now()}_${i}.jpg`;
         await savePhoto(item.file, filename);
         savedFilenames.push(filename);
-      } catch (e) { alert('Ошибка фото: ' + e.message); return; }
-    } else {
-      savedFilenames.push(item.originalFilename);
+      } else {
+        savedFilenames.push(item.originalFilename);
+      }
     }
-  }
 
-  const data = {
-    id, name,
-    purchasePrice: parseFloat($('purchasePrice').value) || 0,
-    salePrice: parseFloat($('salePrice').value) || 0,
-    avitoCommission: parseFloat($('avitoCommission').value) || 0,
-    friendCommission: parseFloat($('friendCommission').value) || 0,
-    orderDate: $('orderDate').value,
-    receiveDate: $('receiveDate').value,
-    status: $('status').value,
-    seller: $('seller').value.trim(),
-    notes: $('notes').value.trim(),
-    photoFilenames: savedFilenames
-  };
+    const data = {
+      id, name,
+      purchasePrice: parseFloat($('purchasePrice').value) || 0,
+      salePrice: parseFloat($('salePrice').value) || 0,
+      avitoCommission: parseFloat($('avitoCommission').value) || 0,
+      friendCommission: parseFloat($('friendCommission').value) || 0,
+      orderDate: $('orderDate').value,
+      receiveDate: $('receiveDate').value,
+      status: $('status').value,
+      seller: $('seller').value.trim(),
+      notes: $('notes').value.trim(),
+      photoFilenames: savedFilenames
+    };
 
-  if (editId) {
-    const i = products.findIndex(p => p.id === editId);
-    if (i >= 0) products[i] = data;
-  } else {
-    products.unshift(data);
+    if (editId) {
+      const i = products.findIndex(p => p.id === editId);
+      if (i >= 0) products[i] = data;
+    } else {
+      products.unshift(data);
+    }
+    await persist();
+    clearForm();
+    render();
+  } catch (e) {
+    alert('Ошибка: ' + e.message);
+  } finally {
+    $('saveBtn').textContent = 'Сохранить товар';
+    $('saveBtn').disabled = false;
   }
-  await persist();
-  clearForm();
-  render();
 };
 
 function clearForm() {
@@ -271,7 +339,6 @@ function clearForm() {
   currentPhotoFiles = [];
   renderPhotoPreviews();
   calculateProfit();
-  $('saveBtn').textContent = 'Сохранить товар';
 }
 
 async function editItem(id) {
@@ -310,11 +377,50 @@ async function deleteItem(id) {
   render();
 }
 
+// --- ФУНКЦИЯ УНИВЕРСАЛЬНОЙ СОРТИРОВКИ ---
+function sortProducts(arr, field, order) {
+  return arr.sort((a, b) => {
+    let valA = a[field];
+    let valB = b[field];
+
+    if (field === 'profit') {
+      valA = a.salePrice - a.purchasePrice - (a.avitoCommission||0) - (a.friendCommission||0);
+      valB = b.salePrice - b.purchasePrice - (b.avitoCommission||0) - (b.friendCommission||0);
+    }
+
+    if (field === 'id') {
+       valA = Number(a.id);
+       valB = Number(b.id);
+    } else if (['purchasePrice', 'salePrice', 'avitoCommission', 'friendCommission'].includes(field)) {
+       valA = Number(valA) || 0;
+       valB = Number(valB) || 0;
+    } else {
+       if (valA === undefined || valA === null) valA = '';
+       if (valB === undefined || valB === null) valB = '';
+       valA = String(valA);
+       valB = String(valB);
+    }
+
+    let result = 0;
+    if (typeof valA === 'number' && typeof valB === 'number') {
+      result = valA - valB;
+    } else {
+      result = valA.localeCompare(valB, 'ru');
+    }
+
+    return order === 'asc' ? result : -result;
+  });
+}
+
 // --- Рендер ---
 async function render() {
   const search = $('search').value.trim().toLowerCase();
+  const sortField = $('sortField').value;
+  const sortOrder = $('sortOrder').value;
   const list = $('itemsList');
-  const filtered = products.filter(p => !search || p.name.toLowerCase().includes(search) || (p.seller||'').toLowerCase().includes(search));
+  
+  let filtered = products.filter(p => !search || p.name.toLowerCase().includes(search) || (p.seller||'').toLowerCase().includes(search));
+  filtered = sortProducts(filtered, sortField, sortOrder);
 
   const t = filtered.reduce((a,p) => {
     a.count += 1;
@@ -338,6 +444,11 @@ async function render() {
     let thumbHtml = photos.length > 0 
       ? `<div class="thumb-container" data-id="${p.id}"><img class="thumb" alt="" data-first-photo="${esc(photos[0])}">${photos.length > 1 ? `<div class="thumb-count">+${photos.length - 1}</div>` : ''}</div>`
       : `<div class="thumb">📷</div>`;
+      
+    // Форматируем дату создания из ID
+    const dateAdded = new Date(Number(p.id)).toLocaleString('ru-RU', {
+      day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'
+    });
 
     div.innerHTML = `
       ${thumbHtml}
@@ -348,6 +459,7 @@ async function render() {
         ${p.friendCommission ? `<p>Комиссия друзьям: ${fmt(p.friendCommission)} ₽</p>` : ''}
         <p>📅 Оформлен: ${p.orderDate || '—'} | Получен: ${p.receiveDate || '—'}</p>
         <p>🚩 Статус: <b>${p.status || '—'}</b> | 👤 Продавец: ${p.seller || '—'}</p>
+        <p style="color:#aaa; font-size:11px; margin-top:4px;">🕒 Добавлено: ${dateAdded}</p>
       </div>
       <div class="item-right">
         <div class="profit ${profit>=0?'pos':'neg'}">${fmt(profit)} ₽</div>
@@ -387,16 +499,59 @@ async function openGallery(product) {
 }
 $('lightbox-close').onclick = () => $('lightbox').style.display = 'none';
 
-// --- ЭКСПОРТ (ИСПРАВЛЕНО: Английские имена файлов + url) ---
+// --- ЭКСПОРТ В АРХИВ ---
+$('exportJson').onclick = async () => {
+  if (products.length === 0) { alert('Нет данных для экспорта'); return; }
+  
+  const btn = $('exportJson');
+  const oldText = btn.textContent;
+  btn.textContent = '⏳ Создание...';
+  btn.disabled = true;
+
+  try {
+    const zip = new JSZip();
+    zip.file("data.json", JSON.stringify(products, null, 2));
+    const imgFolder = zip.folder("photos");
+
+    for (const p of products) {
+      if (p.photoFilenames) {
+        for (const filename of p.photoFilenames) {
+          try {
+            const r = await Filesystem.readFile({ path: `photos/${filename}`, directory: 'DATA' });
+            imgFolder.file(filename, r.data, { base64: true });
+          } catch (e) { console.warn('Фото не найдено:', filename); }
+        }
+      }
+    }
+
+    const content = await zip.generateAsync({ type: "base64" });
+    const zipName = `backup_${new Date().toISOString().slice(0,10)}.zip`;
+
+    await Filesystem.writeFile({ path: zipName, data: content, directory: 'CACHE', recursive: true });
+    const fileUri = await Filesystem.getUri({ path: zipName, directory: 'CACHE' });
+    
+    if (Share) {
+      await Share.share({ title: 'Архив с фото', url: fileUri.uri, dialogTitle: 'Куда сохранить архив?' });
+    } else {
+      alert('Архив создан!');
+    }
+  } catch (e) {
+    alert('Ошибка создания архива: ' + e.message);
+  } finally {
+    btn.textContent = oldText;
+    btn.disabled = false;
+  }
+};
+
+// --- ЭКСПОРТ В EXCEL ---
 $('exportCsv').onclick = async () => {
-  const rows = [['Название','Покупка','Продажа','Комиссия Авито','Комиссия друзьям','Прибыль','Дата оформления','Дата получения','Статус','Продавец','Заметки']];
+  const rows = [['Название','Покупка','Продажа','Комиссия Авито','Комиссия друзьям','Прибыль','Дата оформления','Дата получения','Статус','Продавец','Заметки','Дата добавления']];
   products.forEach(p => {
     const profit = p.salePrice - p.purchasePrice - (p.avitoCommission||0) - (p.friendCommission||0);
-    rows.push([p.name, p.purchasePrice, p.salePrice, p.avitoCommission||0, p.friendCommission||0, profit, p.orderDate||'', p.receiveDate||'', p.status||'', p.seller||'', p.notes||'']);
+    const dateAdded = new Date(Number(p.id)).toLocaleString('ru-RU');
+    rows.push([p.name, p.purchasePrice, p.salePrice, p.avitoCommission||0, p.friendCommission||0, profit, p.orderDate||'', p.receiveDate||'', p.status||'', p.seller||'', p.notes||'', dateAdded]);
   });
   const csv = '\ufeff' + rows.map(r => r.map(c => `"${String(c).replace(/"/g,'""')}"`).join(';')).join('\r\n');
-  
-  // Имя файла только латиницей!
   const fileName = `products_${new Date().toISOString().slice(0,10)}.csv`;
 
   try {
@@ -404,11 +559,7 @@ $('exportCsv').onclick = async () => {
     const fileUri = await Filesystem.getUri({ path: fileName, directory: 'CACHE' });
     
     if (Share) {
-      await Share.share({ 
-        title: 'Экспорт', 
-        url: fileUri.uri, // Используем url вместо files
-        dialogTitle: 'Куда сохранить CSV?' 
-      });
+      await Share.share({ title: 'Экспорт в Excel', url: fileUri.uri, dialogTitle: 'Куда сохранить файл?' });
     } else {
       await Filesystem.writeFile({ path: fileName, data: btoa(unescape(encodeURIComponent(csv))), directory: 'DOCUMENTS', recursive: true });
       alert('Файл сохранен в папку "Документы"');
@@ -416,44 +567,70 @@ $('exportCsv').onclick = async () => {
   } catch (e) { alert('Ошибка: ' + e.message); }
 };
 
-$('exportJson').onclick = async () => {
-  const json = JSON.stringify(products, null, 2);
-  const fileName = `backup_${new Date().toISOString().slice(0,10)}.json`;
-  
-  try {
-    await Filesystem.writeFile({ path: fileName, data: btoa(unescape(encodeURIComponent(json))), directory: 'CACHE', recursive: true });
-    const fileUri = await Filesystem.getUri({ path: fileName, directory: 'CACHE' });
-    
-    if (Share) {
-      await Share.share({ 
-        title: 'Бэкап', 
-        url: fileUri.uri, // Используем url
-        dialogTitle: 'Куда сохранить JSON?' 
-      });
-    } else {
-      await Filesystem.writeFile({ path: fileName, data: btoa(unescape(encodeURIComponent(json))), directory: 'DOCUMENTS', recursive: true });
-      alert('Файл сохранен в папку "Документы"');
-    }
-  } catch (e) { alert('Ошибка: ' + e.message); }
-};
-
+// --- ИМПОРТ ---
 $('importBtn').onclick = () => $('importInput').click();
 $('importInput').onchange = async e => {
   const f = e.target.files[0];
   if (!f) return;
-  const text = await f.text();
+  
+  const btn = $('importBtn');
+  const oldText = btn.textContent;
+  btn.textContent = '⏳ Импорт...';
+  btn.disabled = true;
+
   try {
-    const data = JSON.parse(text);
-    if (!Array.isArray(data)) throw 0;
-    if (!confirm(`Импортировать ${data.length} товаров?`)) return;
-    products = data;
-    await persist();
-    render();
-  } catch { alert('Неверный файл'); }
-  e.target.value = '';
+    if (f.name.endsWith('.zip')) {
+      const arrayBuffer = await f.arrayBuffer();
+      const zip = await JSZip.loadAsync(arrayBuffer);
+      
+      const dataFile = zip.file("data.json");
+      if (!dataFile) throw new Error('В архиве нет файла data.json');
+      
+      const text = await dataFile.async("text");
+      const data = JSON.parse(text);
+      if (!Array.isArray(data)) throw new Error('Неверный формат данных');
+      
+      if (!confirm(`Импортировать ${data.length} товаров с фото? Текущие данные будут заменены.`)) return;
+
+      const imgFolder = zip.folder("photos");
+      if (imgFolder) {
+        const files = imgFolder.files;
+        try { await Filesystem.mkdir({ path: 'photos', directory: 'DATA', recursive: true }); } catch(err){}
+        
+        for (const [filename, fileObj] of Object.entries(files)) {
+          if (fileObj.dir) continue;
+          const base64Data = await fileObj.async("base64");
+          const cleanFilename = filename.replace('photos/', '');
+          await Filesystem.writeFile({ path: `photos/${cleanFilename}`, data: base64Data, directory: 'DATA', recursive: true });
+        }
+      }
+      
+      products = data;
+      await persist();
+      render();
+      alert('Импорт архива завершен успешно!');
+    } else {
+      const text = await f.text();
+      const data = JSON.parse(text);
+      if (!Array.isArray(data)) throw new Error('Неверный формат');
+      if (!confirm(`Импортировать ${data.length} товаров? (Без фото)`)) return;
+      products = data;
+      await persist();
+      render();
+    }
+  } catch (err) {
+    alert('Ошибка импорта: ' + err.message);
+  } finally {
+    btn.textContent = oldText;
+    btn.disabled = false;
+    e.target.value = '';
+  }
 };
 
+// Слушатели для поиска и сортировки
 $('search').oninput = render;
+$('sortField').onchange = render;
+$('sortOrder').onchange = render;
 
 (async () => {
   await loadProducts();
