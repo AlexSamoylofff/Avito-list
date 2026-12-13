@@ -87,9 +87,43 @@ button:disabled { opacity: 0.6; cursor: not-allowed; }
 .detail-profit-box.neg b { color: #c62828; }
 .detail-actions { display: flex; gap: 10px; margin-top: 20px; }
 .detail-actions button { flex: 1; }
+
+/* Русское окно подтверждения удаления */
+.confirm-overlay {
+  position: fixed; inset: 0; z-index: 10000;
+  display: none; align-items: center; justify-content: center;
+  padding: 20px; background: rgba(0,0,0,.55);
+}
+.confirm-dialog {
+  width: min(100%, 360px); background: var(--card, #fff);
+  color: var(--text, #222); border-radius: 16px; padding: 22px;
+  box-shadow: 0 12px 40px rgba(0,0,0,.28);
+}
+.confirm-dialog h3 { margin: 0 0 10px; font-size: 19px; }
+.confirm-dialog p { margin: 0 0 22px; line-height: 1.45; }
+.confirm-actions { display: flex; justify-content: flex-end; gap: 10px; }
+.confirm-actions button {
+  border: 0; border-radius: 10px; padding: 11px 17px;
+  font: inherit; font-weight: 600; cursor: pointer;
+}
+.confirm-cancel { background: #e9e9e9; color: #222; }
+.confirm-delete { background: #d93025; color: #fff; }
+
 </style>
 </head>
 <body>
+
+<div id="deleteConfirm" class="confirm-overlay" role="dialog" aria-modal="true" aria-labelledby="deleteConfirmTitle">
+  <div class="confirm-dialog">
+    <h3 id="deleteConfirmTitle">Удалить товар?</h3>
+    <p>Вы действительно хотите удалить этот товар?</p>
+    <div class="confirm-actions">
+      <button type="button" class="confirm-cancel" id="deleteCancel">Отмена</button>
+      <button type="button" class="confirm-delete" id="deleteAccept">Удалить</button>
+    </div>
+  </div>
+</div>
+
 
 <div class="card">
 <h1>📦 Учёт товаров</h1>
@@ -432,8 +466,30 @@ async function editItem(id) {
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
+function confirmDeleteItem() {
+  return new Promise(resolve => {
+    const overlay = $('deleteConfirm');
+    const cancel = $('deleteCancel');
+    const accept = $('deleteAccept');
+    const finish = value => {
+      overlay.style.display = 'none';
+      cancel.removeEventListener('click', onCancel);
+      accept.removeEventListener('click', onAccept);
+      overlay.removeEventListener('click', onBackdrop);
+      resolve(value);
+    };
+    const onCancel = () => finish(false);
+    const onAccept = () => finish(true);
+    const onBackdrop = event => { if (event.target === overlay) finish(false); };
+    cancel.addEventListener('click', onCancel);
+    accept.addEventListener('click', onAccept);
+    overlay.addEventListener('click', onBackdrop);
+    overlay.style.display = 'flex';
+  });
+}
+
 async function deleteItem(id) {
-  if (!confirm('Удалить товар?')) return;
+  if (!await confirmDeleteItem()) return;
   products = products.filter(x => x.id !== id);
   await persist(); render();
 }
@@ -549,11 +605,14 @@ async function saveFileToDevice(blob, filename) {
     const b64 = await new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(blob); });
     await Filesystem.writeFile({ path: filename, data: b64.split(',')[1], directory: 'CACHE', recursive: true });
     const fileUri = await Filesystem.getUri({ path: filename, directory: 'CACHE' });
-    if (Share) { 
-      try { await Share.share({ title: 'Сохранить', url: fileUri.uri, dialogTitle: 'Куда сохранить?' }); } 
-      catch(e) { /* Игнорируем отмену */ } 
+    if (Share) {
+      // Android Share не сообщает надёжно, нажал ли пользователь «Отмена»
+      // и сохранил ли принимающий сервис файл. Поэтому не объявляем экспорт успешным.
+      await Share.share({ title: 'Сохранить файл', url: fileUri.uri, dialogTitle: 'Куда отправить или сохранить?' });
+      return { status: 'share-menu-closed', filename };
     } else {
-      alert('Файл сохранен во временную папку');
+      alert('Файл подготовлен во временной папке приложения, но не отправлен. Поделиться файлом невозможно: плагин Share недоступен.');
+      return { status: 'prepared-only', filename };
     }
   } else {
     // ДЛЯ IPHONE (SAFARI)
@@ -620,8 +679,12 @@ $('exportJson').onclick = async () => {
       }
     }
     const content = await zip.generateAsync({ type: 'blob' });
-    await saveFileToDevice(content, `backup_${new Date().toISOString().slice(0,10)}.zip`);
-    alert('Резервная копия создана. Фотографий в архиве: ' + added.size);
+    const exportResult = await saveFileToDevice(content, `backup_${new Date().toISOString().slice(0,10)}.zip`);
+    if (exportResult && exportResult.status === 'share-menu-closed') {
+      alert('ZIP-архив подготовлен и открыт в меню Android. Важно: Android не сообщает приложению, было ли сохранение завершено или вы нажали «Отмена». Проверьте выбранное приложение или папку, прежде чем считать резервную копию сохранённой. Фотографий в архиве: ' + added.size);
+    } else if (exportResult && exportResult.status === 'prepared-only') {
+      alert('ZIP-архив подготовлен, но не сохранён в выбранное вами место. Фотографий в архиве: ' + added.size);
+    }
   } catch (e) { alert('Ошибка архива: ' + (e.message || e)); }
   finally { btn.textContent = '📦 Архив'; btn.disabled = false; }
 };
