@@ -9,20 +9,14 @@
 body{margin:0;background:#f0f2f5;padding:12px;color:#1a1a1a;font-size:15px}
 .card{background:#fff;border-radius:12px;padding:14px;box-shadow:0 1px 3px rgba(0,0,0,.08);margin-bottom:12px}
 h1{margin:0 0 12px;font-size:18px}
-
-/* Стили для полей ввода */
 .form-group { display: flex; flex-direction: column; margin-bottom: 12px; }
 .form-group label { font-size: 13px; color: #555; margin-bottom: 5px; font-weight: 500; }
 input, select, textarea { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 8px; font-size: 15px; font-family: inherit; outline: none; background: #fff; margin-bottom: 0; }
 input:focus, select:focus { border-color: #1877f2; }
-
-/* Сетка для двух колонок */
 .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; align-items: end; }
 .form-row .form-group { margin-bottom: 0; }
-
 button{cursor:pointer;border:none;border-radius:8px;padding:11px 16px;font-size:14px;background:#e4e6eb;color:#1a1a1a;font-family:inherit}
 button.primary{background:#1877f2;color:#fff;font-weight:600;width:100%}
-
 .photo-row{display:flex;gap:10px;align-items:center;margin-bottom:10px;flex-wrap:wrap}
 .photo-previews{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
 .preview-img{width:60px;height:60px;border-radius:6px;object-fit:cover;border:1px solid #ddd;position:relative}
@@ -30,12 +24,10 @@ button.primary{background:#1877f2;color:#fff;font-weight:600;width:100%}
 .preview-img .del-photo{position:absolute;top:-5px;right:-5px;background:red;color:#fff;border-radius:50%;width:18px;height:18px;font-size:12px;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
 .clip{font-size:22px;background:#fff;border:2px dashed #ccc;border-radius:8px;width:52px;height:52px;display:flex;align-items:center;justify-content:center;padding:0}
 #photoInput,#importInput{display:none}
-
 .profit-box{background:#e8f5e9;border:1px solid #c8e6c9;padding:12px;border-radius:8px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center}
 .profit-box.neg{background:#ffebee;border-color:#ffcdd2}
 .profit-box span:first-child { font-weight: 600; color: #444; }
 .profit-box #profitDisplay { font-weight: 700; font-size: 18px; }
-
 .items{display:flex;flex-direction:column;gap:8px}
 .item{display:flex;gap:10px;padding:10px;border:1px solid #eee;border-radius:8px;align-items:flex-start}
 .item .thumb-container{position:relative;width:60px;height:60px;flex-shrink:0}
@@ -63,8 +55,6 @@ button.primary{background:#1877f2;color:#fff;font-weight:600;width:100%}
 
 <div class="card">
 <h1>📦 Учёт товаров</h1>
-
-<!-- Блок фото -->
 <div class="photo-row">
 <button class="clip" id="clipBtn">📎</button>
 <input type="file" id="photoInput" accept="image/*" multiple>
@@ -72,51 +62,26 @@ button.primary{background:#1877f2;color:#fff;font-weight:600;width:100%}
 </div>
 <div class="photo-previews" id="photoPreviews"></div>
 
-<!-- Поля ввода -->
 <div class="form-group">
   <label>Название товара *</label>
   <input type="text" id="name" placeholder="Введите название">
 </div>
-
 <div class="form-row">
-  <div class="form-group">
-    <label>Цена покупки (₽)</label>
-    <input type="number" id="purchasePrice" step="0.01" min="0" inputmode="decimal" placeholder="0">
-  </div>
-  <div class="form-group">
-    <label>Цена продажи (₽)</label>
-    <input type="number" id="salePrice" step="0.01" min="0" inputmode="decimal" placeholder="0">
-  </div>
+  <div class="form-group"><label>Цена покупки (₽)</label><input type="number" id="purchasePrice" step="0.01" min="0" inputmode="decimal" placeholder="0"></div>
+  <div class="form-group"><label>Цена продажи (₽)</label><input type="number" id="salePrice" step="0.01" min="0" inputmode="decimal" placeholder="0"></div>
 </div>
-
 <div class="form-row">
-  <div class="form-group">
-    <label>Комиссия Авито (₽)</label>
-    <input type="number" id="avitoCommission" step="0.01" min="0" inputmode="decimal" placeholder="0">
-  </div>
-  <div class="form-group">
-    <label>Комиссия родственников/друзей (₽)</label>
-    <input type="number" id="friendCommission" step="0.01" min="0" inputmode="decimal" placeholder="0">
-  </div>
+  <div class="form-group"><label>Комиссия Авито (₽)</label><input type="number" id="avitoCommission" step="0.01" min="0" inputmode="decimal" placeholder="0"></div>
+  <div class="form-group"><label>Комиссия родственников/друзей (₽)</label><input type="number" id="friendCommission" step="0.01" min="0" inputmode="decimal" placeholder="0"></div>
 </div>
-
-<!-- Прибыль -->
 <div class="profit-box" id="profitBox">
   <span>Прибыль:</span>
   <span id="profitDisplay" style="color:#2e7d32;">0 ₽</span>
 </div>
-
 <div class="form-row">
-  <div class="form-group">
-    <label>Дата оформления</label>
-    <input type="date" id="orderDate">
-  </div>
-  <div class="form-group">
-    <label>Дата получения</label>
-    <input type="date" id="receiveDate">
-  </div>
+  <div class="form-group"><label>Дата оформления</label><input type="date" id="orderDate"></div>
+  <div class="form-group"><label>Дата получения</label><input type="date" id="receiveDate"></div>
 </div>
-
 <div class="form-group">
   <label>Статус</label>
   <select id="status">
@@ -128,22 +93,12 @@ button.primary{background:#1877f2;color:#fff;font-weight:600;width:100%}
     <option value="самовывоз получен">самовывоз получен</option>
   </select>
 </div>
-
-<div class="form-group">
-  <label>Продавец</label>
-  <input type="text" id="seller" placeholder="Имя продавца">
-</div>
-
-<div class="form-group">
-  <label>Заметки</label>
-  <input type="text" id="notes" placeholder="Дополнительная информация">
-</div>
-
+<div class="form-group"><label>Продавец</label><input type="text" id="seller" placeholder="Имя продавца"></div>
+<div class="form-group"><label>Заметки</label><input type="text" id="notes" placeholder="Дополнительная информация"></div>
 <input type="hidden" id="editId">
 <button class="primary" id="saveBtn" style="margin-top:4px;">Сохранить товар</button>
 </div>
 
-<!-- Экспорт / Импорт -->
 <div class="card">
 <div class="toolbar">
 <button id="exportCsv">📊 CSV</button>
@@ -152,34 +107,30 @@ button.primary{background:#1877f2;color:#fff;font-weight:600;width:100%}
 </div>
 <input type="file" id="importInput" accept=".json,application/json" style="display:none">
 </div>
-
 <div class="card">
-<div class="form-group" style="margin-bottom:0;">
-  <input type="text" id="search" placeholder="🔍 Поиск по названию или продавцу...">
+<div class="form-group" style="margin-bottom:0;"><input type="text" id="search" placeholder="🔍 Поиск по названию или продавцу..."></div>
 </div>
-</div>
-
 <div class="card">
 <div class="stats" id="stats"></div>
 <div class="items" id="itemsList"></div>
 </div>
 
-<!-- Просмотр фото -->
 <div id="lightbox">
   <img id="lightboxImg" alt="">
   <button id="lightbox-close">Закрыть</button>
 </div>
 
 <script>
-// Добавляем Share для вызова системного меню
-const { Filesystem, Preferences, Share } = Capacitor.Plugins;
+// Безопасное подключение плагинов
+const { Filesystem, Preferences } = Capacitor.Plugins;
+const Share = Capacitor.Plugins.Share || null; 
 
 const $ = id => document.getElementById(id);
 const fmt = n => Number(n||0).toLocaleString('ru-RU',{maximumFractionDigits:2});
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 let products = [];
-let currentPhotoFiles = []; 
+let currentPhotoFiles = [];
 
 async function loadProducts() {
   const r = await Preferences.get({ key: 'products' });
@@ -188,7 +139,6 @@ async function loadProducts() {
 async function persist() {
   await Preferences.set({ key: 'products', value: JSON.stringify(products) });
 }
-
 function fileToBase64(file) {
   return new Promise((res, rej) => {
     const r = new FileReader();
@@ -200,25 +150,11 @@ function fileToBase64(file) {
 
 async function savePhoto(blob, filename) {
   try {
-    // Принудительно создаем папку 'photos' (если её нет)
-    await Filesystem.mkdir({
-      path: 'photos',
-      directory: 'DATA',
-      recursive: true
-    });
-  } catch (e) { /* Игнорируем ошибку, если папка уже существует */ }
+    await Filesystem.mkdir({ path: 'photos', directory: 'DATA', recursive: true });
+  } catch (e) { /* Игнорируем, если папка есть */ }
 
-  try {
-    const b64 = await fileToBase64(blob);
-    await Filesystem.writeFile({
-      path: `photos/${filename}`,
-      data: b64,
-      directory: 'DATA', 
-      recursive: true
-    });
-  } catch (error) {
-    throw new Error('Ошибка записи файла: ' + error.message);
-  }
+  const b64 = await fileToBase64(blob);
+  await Filesystem.writeFile({ path: `photos/${filename}`, data: b64, directory: 'DATA', recursive: true });
 }
 
 async function getPhotoUrl(filename) {
@@ -228,19 +164,13 @@ async function getPhotoUrl(filename) {
   } catch { return null; }
 }
 
-// --- Логика добавления фото ---
+// --- Логика фото ---
 $('clipBtn').onclick = () => $('photoInput').click();
 $('photoInput').onchange = e => {
   const files = e.target.files;
   if (!files.length) return;
-  
   for (let i = 0; i < files.length; i++) {
-    const file = files[i];
-    currentPhotoFiles.push({
-      file: file,
-      url: URL.createObjectURL(file),
-      isNew: true
-    });
+    currentPhotoFiles.push({ file: files[i], url: URL.createObjectURL(files[i]), isNew: true });
   }
   renderPhotoPreviews();
   e.target.value = '';
@@ -252,53 +182,41 @@ function renderPhotoPreviews() {
   currentPhotoFiles.forEach((item, index) => {
     const div = document.createElement('div');
     div.className = 'preview-img';
-    div.innerHTML = `
-      <img src="${item.url}">
-      <div class="del-photo" data-index="${index}">✕</div>
-    `;
+    div.innerHTML = `<img src="${item.url}"><div class="del-photo" data-index="${index}">✕</div>`;
     container.appendChild(div);
   });
-
   container.querySelectorAll('.del-photo').forEach(btn => {
     btn.onclick = (e) => {
       const idx = parseInt(e.target.dataset.index);
-      if (currentPhotoFiles[idx].url.startsWith('blob:')) {
-        URL.revokeObjectURL(currentPhotoFiles[idx].url);
-      }
+      if (currentPhotoFiles[idx].url.startsWith('blob:')) URL.revokeObjectURL(currentPhotoFiles[idx].url);
       currentPhotoFiles.splice(idx, 1);
       renderPhotoPreviews();
     };
   });
 }
 
-// --- Автоматический расчёт прибыли ---
+// --- Расчёт ---
 function calculateProfit() {
   const purchase = parseFloat($('purchasePrice').value) || 0;
   const sale = parseFloat($('salePrice').value) || 0;
   const avito = parseFloat($('avitoCommission').value) || 0;
   const friend = parseFloat($('friendCommission').value) || 0;
-  
   const profit = sale - purchase - avito - friend;
   
-  const display = $('profitDisplay');
-  const box = $('profitBox');
-  
-  display.textContent = fmt(profit) + ' ₽';
-  
+  $('profitDisplay').textContent = fmt(profit) + ' ₽';
   if (profit < 0) {
-    box.classList.add('neg');
-    display.style.color = '#c62828';
+    $('profitBox').classList.add('neg');
+    $('profitDisplay').style.color = '#c62828';
   } else {
-    box.classList.remove('neg');
-    display.style.color = '#2e7d32';
+    $('profitBox').classList.remove('neg');
+    $('profitDisplay').style.color = '#2e7d32';
   }
 }
-
 ['purchasePrice', 'salePrice', 'avitoCommission', 'friendCommission'].forEach(id => {
   $(id).addEventListener('input', calculateProfit);
 });
 
-// --- Сохранение товара ---
+// --- Сохранение ---
 $('saveBtn').onclick = async () => {
   const name = $('name').value.trim();
   if (!name) { alert('Введите название'); return; }
@@ -314,10 +232,7 @@ $('saveBtn').onclick = async () => {
       try {
         await savePhoto(item.file, filename);
         savedFilenames.push(filename);
-      } catch (e) {
-        alert('Ошибка сохранения фото: ' + e.message);
-        return;
-      }
+      } catch (e) { alert('Ошибка фото: ' + e.message); return; }
     } else {
       savedFilenames.push(item.originalFilename);
     }
@@ -352,21 +267,16 @@ function clearForm() {
   ['editId','name','purchasePrice','salePrice','avitoCommission','friendCommission','orderDate','receiveDate','seller','notes'].forEach(id => $(id).value = '');
   $('status').value = 'оформлена доставка';
   $('orderDate').value = new Date().toISOString().slice(0,10);
-  
-  currentPhotoFiles.forEach(item => {
-    if (item.url.startsWith('blob:')) URL.revokeObjectURL(item.url);
-  });
+  currentPhotoFiles.forEach(item => { if (item.url.startsWith('blob:')) URL.revokeObjectURL(item.url); });
   currentPhotoFiles = [];
   renderPhotoPreviews();
   calculateProfit();
-  
   $('saveBtn').textContent = 'Сохранить товар';
 }
 
 async function editItem(id) {
   const p = products.find(x => x.id === id);
   if (!p) return;
-  
   $('editId').value = p.id;
   $('name').value = p.name;
   $('purchasePrice').value = p.purchasePrice;
@@ -379,24 +289,14 @@ async function editItem(id) {
   $('seller').value = p.seller || '';
   $('notes').value = p.notes || '';
   
-  currentPhotoFiles.forEach(item => {
-    if (item.url.startsWith('blob:')) URL.revokeObjectURL(item.url);
-  });
+  currentPhotoFiles.forEach(item => { if (item.url.startsWith('blob:')) URL.revokeObjectURL(item.url); });
   currentPhotoFiles = [];
-  
-  if (p.photoFilenames && p.photoFilenames.length > 0) {
+  if (p.photoFilenames) {
     for (const filename of p.photoFilenames) {
       const url = await getPhotoUrl(filename);
-      if (url) {
-        currentPhotoFiles.push({
-          url: url,
-          isNew: false,
-          originalFilename: filename
-        });
-      }
+      if (url) currentPhotoFiles.push({ url: url, isNew: false, originalFilename: filename });
     }
   }
-  
   renderPhotoPreviews();
   calculateProfit();
   $('saveBtn').textContent = 'Обновить товар';
@@ -410,25 +310,19 @@ async function deleteItem(id) {
   render();
 }
 
-// --- Рендер списка ---
+// --- Рендер ---
 async function render() {
   const search = $('search').value.trim().toLowerCase();
   const list = $('itemsList');
-  const filtered = products.filter(p =>
-    !search || p.name.toLowerCase().includes(search) || (p.seller||'').toLowerCase().includes(search)
-  );
+  const filtered = products.filter(p => !search || p.name.toLowerCase().includes(search) || (p.seller||'').toLowerCase().includes(search));
 
   const t = filtered.reduce((a,p) => {
-    const profit = p.salePrice - p.purchasePrice - (p.avitoCommission||0) - (p.friendCommission||0);
     a.count += 1;
-    a.profit += profit;
+    a.profit += p.salePrice - p.purchasePrice - (p.avitoCommission||0) - (p.friendCommission||0);
     return a;
   }, {count:0,profit:0});
 
-  $('stats').innerHTML = products.length
-    ? `<span>Позиций: <b>${filtered.length}</b></span>
-       <span>Общая прибыль: <b style="color:${t.profit>=0?'#2e7d32':'#c62828'}">${fmt(t.profit)} ₽</b></span>`
-    : '';
+  $('stats').innerHTML = products.length ? `<span>Позиций: <b>${filtered.length}</b></span><span>Общая прибыль: <b style="color:${t.profit>=0?'#2e7d32':'#c62828'}">${fmt(t.profit)} ₽</b></span>` : '';
 
   if (!filtered.length) {
     list.innerHTML = `<div class="empty">${products.length?'Ничего не найдено':'Пока нет товаров — добавьте первый'}</div>`;
@@ -440,19 +334,10 @@ async function render() {
     const profit = p.salePrice - p.purchasePrice - (p.avitoCommission||0) - (p.friendCommission||0);
     const div = document.createElement('div');
     div.className = 'item';
-    
-    let thumbHtml = '';
-    const photos = p.photoFilenames || (p.photoFilename ? [p.photoFilename] : []);
-    
-    if (photos.length > 0) {
-      thumbHtml = `
-        <div class="thumb-container" data-id="${p.id}">
-          <img class="thumb" alt="" data-first-photo="${esc(photos[0])}">
-          ${photos.length > 1 ? `<div class="thumb-count">+${photos.length - 1}</div>` : ''}
-        </div>`;
-    } else {
-      thumbHtml = `<div class="thumb">📷</div>`;
-    }
+    const photos = p.photoFilenames || [];
+    let thumbHtml = photos.length > 0 
+      ? `<div class="thumb-container" data-id="${p.id}"><img class="thumb" alt="" data-first-photo="${esc(photos[0])}">${photos.length > 1 ? `<div class="thumb-count">+${photos.length - 1}</div>` : ''}</div>`
+      : `<div class="thumb">📷</div>`;
 
     div.innerHTML = `
       ${thumbHtml}
@@ -460,7 +345,7 @@ async function render() {
         <h3>${esc(p.name)}</h3>
         <p>Покупка: ${fmt(p.purchasePrice)} ₽ · Продажа: ${fmt(p.salePrice)} ₽</p>
         ${p.avitoCommission ? `<p>Комиссия Авито: ${fmt(p.avitoCommission)} ₽</p>` : ''}
-        ${p.friendCommission ? `<p>Комиссия родственникам/друзьям: ${fmt(p.friendCommission)} ₽</p>` : ''}
+        ${p.friendCommission ? `<p>Комиссия друзьям: ${fmt(p.friendCommission)} ₽</p>` : ''}
         <p>📅 Оформлен: ${p.orderDate || '—'} | Получен: ${p.receiveDate || '—'}</p>
         <p>🚩 Статус: <b>${p.status || '—'}</b> | 👤 Продавец: ${p.seller || '—'}</p>
       </div>
@@ -475,8 +360,7 @@ async function render() {
   }
 
   list.querySelectorAll('img[data-first-photo]').forEach(async img => {
-    const filename = img.dataset.firstPhoto;
-    const url = await getPhotoUrl(filename);
+    const url = await getPhotoUrl(img.dataset.firstPhoto);
     if (url) {
       img.src = url;
       img.parentElement.onclick = () => openGallery(filtered.find(x => x.id === img.parentElement.dataset.id));
@@ -486,16 +370,13 @@ async function render() {
   list.querySelectorAll('[data-del]').forEach(b => b.onclick = () => deleteItem(b.dataset.del));
 }
 
-// --- Галерея ---
 async function openGallery(product) {
-  const photos = product.photoFilenames || (product.photoFilename ? [product.photoFilename] : []);
+  const photos = product.photoFilenames || [];
   if (photos.length === 0) return;
-  
   const url = await getPhotoUrl(photos[0]);
   if (url) {
     $('lightboxImg').src = url;
     $('lightbox').style.display = 'flex';
-    
     let currentIndex = 0;
     $('lightboxImg').onclick = async () => {
       currentIndex = (currentIndex + 1) % photos.length;
@@ -504,65 +385,71 @@ async function openGallery(product) {
     };
   }
 }
-
 $('lightbox-close').onclick = () => $('lightbox').style.display = 'none';
 
-// --- ЭКСПОРТ ЧЕРЕЗ СИСТЕМНОЕ МЕНЮ "ПОДЕЛИТЬСЯ" ---
+// --- Экспорт / Импорт ---
 $('exportCsv').onclick = async () => {
-  const rows = [['Название','Покупка','Продажа','Комиссия Авито','Комиссия родственникам/друзьям','Прибыль','Дата оформления','Дата получения','Статус','Продавец','Заметки']];
+  const rows = [['Название','Покупка','Продажа','Комиссия Авито','Комиссия друзьям','Прибыль','Дата оформления','Дата получения','Статус','Продавец','Заметки']];
   products.forEach(p => {
     const profit = p.salePrice - p.purchasePrice - (p.avitoCommission||0) - (p.friendCommission||0);
-    rows.push([
-      p.name, p.purchasePrice, p.salePrice, 
-      p.avitoCommission||0, p.friendCommission||0, profit, 
-      p.orderDate||'', p.receiveDate||'', p.status||'', p.seller||'', p.notes||''
-    ]);
+    rows.push([p.name, p.purchasePrice, p.salePrice, p.avitoCommission||0, p.friendCommission||0, profit, p.orderDate||'', p.receiveDate||'', p.status||'', p.seller||'', p.notes||'']);
   });
   const csv = '\ufeff' + rows.map(r => r.map(c => `"${String(c).replace(/"/g,'""')}"`).join(';')).join('\r\n');
   const fileName = `товары_${new Date().toISOString().slice(0,10)}.csv`;
 
   try {
-    // Сохраняем во временную папку
-    await Filesystem.writeFile({
-      path: fileName,
-      data: btoa(unescape(encodeURIComponent(csv))),
-      directory: 'CACHE',
-      recursive: true
-    });
-    
-    // Получаем полный путь к файлу
+    await Filesystem.writeFile({ path: fileName, data: btoa(unescape(encodeURIComponent(csv))), directory: 'CACHE', recursive: true });
     const fileUri = await Filesystem.getUri({ path: fileName, directory: 'CACHE' });
     
-    // Открываем системное окно "Поделиться"
-    await Share.share({
-      title: 'Экспорт товаров',
-      url: fileUri.uri,
-      dialogTitle: 'Куда сохранить CSV?'
-    });
+    if (Share) {
+      await Share.share({ title: 'Экспорт', url: fileUri.uri, dialogTitle: 'Куда сохранить CSV?' });
+    } else {
+      // Если плагин Share не сработал, сохраняем напрямую в документы
+      await Filesystem.writeFile({ path: fileName, data: btoa(unescape(encodeURIComponent(csv))), directory: 'DOCUMENTS', recursive: true });
+      alert('Файл сохранен в папку "Документы"');
+    }
   } catch (e) { alert('Ошибка: ' + e.message); }
 };
 
 $('exportJson').onclick = async () => {
   const json = JSON.stringify(products, null, 2);
   const fileName = `backup_${new Date().toISOString().slice(0,10)}.json`;
-  
   try {
-    await Filesystem.writeFile({
-      path: fileName,
-      data: btoa(unescape(encodeURIComponent(json))),
-      directory: 'CACHE',
-      recursive: true
-    });
-    
+    await Filesystem.writeFile({ path: fileName, data: btoa(unescape(encodeURIComponent(json))), directory: 'CACHE', recursive: true });
     const fileUri = await Filesystem.getUri({ path: fileName, directory: 'CACHE' });
     
-    await Share.share({
-      title: 'Бэкап данных',
-      url: fileUri.uri,
-      dialogTitle: 'Куда сохранить JSON?'
-    });
+    if (Share) {
+      await Share.share({ title: 'Бэкап', url: fileUri.uri, dialogTitle: 'Куда сохранить JSON?' });
+    } else {
+      await Filesystem.writeFile({ path: fileName, data: btoa(unescape(encodeURIComponent(json))), directory: 'DOCUMENTS', recursive: true });
+      alert('Файл сохранен в папку "Документы"');
+    }
   } catch (e) { alert('Ошибка: ' + e.message); }
 };
 
 $('importBtn').onclick = () => $('importInput').click();
-$('importInput').onchange = async e =
+$('importInput').onchange = async e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const text = await f.text();
+  try {
+    const data = JSON.parse(text);
+    if (!Array.isArray(data)) throw 0;
+    if (!confirm(`Импортировать ${data.length} товаров?`)) return;
+    products = data;
+    await persist();
+    render();
+  } catch { alert('Неверный файл'); }
+  e.target.value = '';
+};
+
+$('search').oninput = render;
+
+(async () => {
+  await loadProducts();
+  clearForm();
+  render();
+})();
+</script>
+</body>
+</html>
