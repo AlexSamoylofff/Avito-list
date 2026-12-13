@@ -205,8 +205,11 @@ const Preferences = isCapacitor ? Capacitor.Plugins.Preferences : null;
 const Share = isCapacitor ? (Capacitor.Plugins.Share || null) : null;
 
 // Если это Android (APK) и плагины не загрузились, покажем ошибку
-if (isCapacitor && !Filesystem) {
-  alert('ОШИБКА: Нативные плагины не загружены! Пересоберите APK.');
+if (isCapacitor && (!Filesystem || !Preferences)) {
+  alert('ОШИБКА: Не загружены обязательные плагины хранения данных. Пересоберите APK.');
+}
+if (isCapacitor && !Share) {
+  console.warn('Плагин Share не загружен: экспорт файлов может быть недоступен.');
 }
 
 const $ = id => document.getElementById(id);
@@ -402,6 +405,8 @@ $('saveBtn').onclick = async () => {
 function clearForm() {
   ['editId','name','purchasePrice','salePrice','avitoCommission','friendCommission','orderDate','receiveDate','seller','notes'].forEach(id => $(id).value = '');
   $('status').value = 'оформлена доставка';
+  $('saveBtn').textContent = 'Сохранить товар';
+  $('saveBtn').value = '';
   $('orderDate').value = new Date().toISOString().slice(0,10);
   currentPhotoFiles.forEach(item => { if (item.url.startsWith('blob:')) URL.revokeObjectURL(item.url); });
   currentPhotoFiles = []; renderPhotoPreviews(); calculateProfit();
@@ -571,26 +576,53 @@ $('exportCsv').onclick = async () => {
   await saveFileToDevice(blob, `products_${new Date().toISOString().slice(0,10)}.csv`);
 };
 
+function validateImportedProducts(value) {
+  if (!Array.isArray(value)) throw new Error('Файл должен содержать список товаров.');
+  const ids = new Set();
+  for (const p of value) {
+    if (!p || typeof p !== 'object' || Array.isArray(p)) throw new Error('В архиве найден некорректный товар.');
+    if (typeof p.id !== 'string' && typeof p.id !== 'number') throw new Error('У товара отсутствует корректный ID.');
+    if (!String(p.name || '').trim()) throw new Error('У одного из товаров отсутствует название.');
+    const id = String(p.id);
+    if (ids.has(id)) throw new Error('В архиве обнаружены повторяющиеся ID товаров.');
+    ids.add(id);
+    if (p.photoFilenames != null && !Array.isArray(p.photoFilenames)) throw new Error('Некорректный список фотографий у товара ' + p.name);
+    for (const filename of (p.photoFilenames || [])) {
+      if (typeof filename !== 'string' || !filename || filename.includes('/') || filename.includes('\\') || filename === '.' || filename === '..') {
+        throw new Error('Обнаружено некорректное имя файла фотографии.');
+      }
+    }
+  }
+  return value;
+}
+
 $('exportJson').onclick = async () => {
   if (products.length === 0) return alert('Нет данных');
   const btn = $('exportJson'); btn.textContent = '⏳...'; btn.disabled = true;
   try {
     const zip = new JSZip();
-    zip.file("data.json", JSON.stringify(products, null, 2));
-    const imgFolder = zip.folder("photos");
+    zip.file('data.json', JSON.stringify(products, null, 2));
+    const imgFolder = zip.folder('photos');
+    const added = new Set();
     for (const p of products) {
-      if (p.photoFilenames) {
-        for (const filename of p.photoFilenames) {
-          try {
-            const b64 = isCapacitor ? (await Filesystem.readFile({ path: `photos/${filename}`, directory: 'DATA' })).data : await dbGet('photo_' + filename);
-            if (b64) imgFolder.file(filename, b64, { base64: true });
-          } catch (e) {}
+      for (const filename of (p.photoFilenames || [])) {
+        if (added.has(filename)) continue;
+        let b64;
+        if (isCapacitor) {
+          if (!Filesystem) throw new Error('Плагин файловой системы недоступен.');
+          b64 = (await Filesystem.readFile({ path: `photos/${filename}`, directory: 'DATA' })).data;
+        } else {
+          b64 = await dbGet('photo_' + filename);
         }
+        if (!b64) throw new Error('Не удалось прочитать фотографию: ' + filename + '. Архив не создан.');
+        imgFolder.file(filename, b64, { base64: true });
+        added.add(filename);
       }
     }
     const content = await zip.generateAsync({ type: 'blob' });
     await saveFileToDevice(content, `backup_${new Date().toISOString().slice(0,10)}.zip`);
-  } catch (e) { alert('Ошибка архива: ' + e.message); }
+    alert('Резервная копия создана. Фотографий в архиве: ' + added.size);
+  } catch (e) { alert('Ошибка архива: ' + (e.message || e)); }
   finally { btn.textContent = '📦 Архив'; btn.disabled = false; }
 };
 
@@ -599,22 +631,38 @@ $('importInput').onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
   const btn = $('importBtn'); btn.textContent = '⏳...'; btn.disabled = true;
   try {
-    if (f.name.endsWith('.zip')) {
+    if (f.name.toLowerCase().endsWith('.zip')) {
       const zip = await JSZip.loadAsync(await f.arrayBuffer());
-      const dataFile = zip.file("data.json");
-      if (!dataFile) throw new Error('Нет data.json');
-      products = JSON.parse(await dataFile.async("text"));
-      const imgFolder = zip.folder("photos");
-      if (imgFolder) {
-        for (const [path, fileObj] of Object.entries(imgFolder.files)) {
-          if (!fileObj.dir) await savePhotoBase64(path.replace('photos/', ''), await fileObj.async('base64'));
-        }
+      const dataFile = zip.file('data.json');
+      if (!dataFile) throw new Error('В архиве нет data.json. Текущие данные не изменены.');
+      const importedProducts = validateImportedProducts(JSON.parse(await dataFile.async('text')));
+      const archivePhotos = new Map();
+      for (const [path, fileObj] of Object.entries(zip.files)) {
+        if (fileObj.dir || !path.startsWith('photos/')) continue;
+        const filename = path.slice('photos/'.length);
+        if (!filename || filename.includes('/') || filename.includes('\\')) throw new Error('В архиве найден недопустимый путь к фотографии.');
+        archivePhotos.set(filename, fileObj);
       }
-      await persist(); render(); alert('Импорт завершен');
+      const requiredPhotos = new Set(importedProducts.flatMap(p => p.photoFilenames || []));
+      for (const filename of requiredPhotos) {
+        if (!archivePhotos.has(filename)) throw new Error('В архиве отсутствует фотография ' + filename + '. Текущие данные не изменены.');
+      }
+      // Сначала проверяем и читаем все фотографии, только затем записываем их.
+      const photoData = [];
+      for (const filename of requiredPhotos) photoData.push([filename, await archivePhotos.get(filename).async('base64')]);
+      for (const [filename, b64] of photoData) await savePhotoBase64(filename, b64);
+      await prefSet('products', JSON.stringify(importedProducts));
+      products = importedProducts;
+      await render();
+      alert('Импорт завершён. Товаров: ' + products.length + ', фотографий: ' + photoData.length);
     } else {
-      products = JSON.parse(await f.text()); await persist(); render(); alert('Импорт завершен');
+      const importedProducts = validateImportedProducts(JSON.parse(await f.text()));
+      await prefSet('products', JSON.stringify(importedProducts));
+      products = importedProducts;
+      await render();
+      alert('Импорт JSON завершён. Товаров: ' + products.length + '. Учти: JSON не содержит сами фотографии. Для восстановления с фото используй ZIP.');
     }
-  } catch (err) { alert('Ошибка: ' + err.message); }
+  } catch (err) { alert('Ошибка импорта: ' + (err.message || err) + '\nТекущий список товаров не заменён.'); }
   finally { btn.textContent = '📥 Импорт'; btn.disabled = false; e.target.value = ''; }
 };
 
