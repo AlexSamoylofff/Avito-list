@@ -84,6 +84,7 @@ button:disabled { opacity: 0.6; cursor: not-allowed; }
 .detail-profit-box.neg b { color: #c62828; }
 .detail-actions { display: flex; gap: 10px; margin-top: 20px; }
 .detail-actions button { flex: 1; }
+
 .confirm-overlay { position: fixed; inset: 0; z-index: 10000; display: none; align-items: center; justify-content: center; padding: 20px; background: rgba(0,0,0,.55); }
 .confirm-dialog { width: min(100%, 380px); background: #fff; color: #222; border-radius: 16px; padding: 22px; box-shadow: 0 12px 40px rgba(0,0,0,.28); }
 .confirm-dialog h3 { margin: 0 0 10px; font-size: 19px; }
@@ -98,6 +99,7 @@ button:disabled { opacity: 0.6; cursor: not-allowed; }
 </style>
 </head>
 <body>
+
 <div id="deleteConfirm" class="confirm-overlay">
   <div class="confirm-dialog">
     <h3>Удалить товар?</h3>
@@ -108,6 +110,7 @@ button:disabled { opacity: 0.6; cursor: not-allowed; }
     </div>
   </div>
 </div>
+
 <div id="importChoice" class="confirm-overlay">
   <div class="confirm-dialog">
     <h3>Как импортировать?</h3>
@@ -120,6 +123,7 @@ button:disabled { opacity: 0.6; cursor: not-allowed; }
     </div>
   </div>
 </div>
+
 <div class="card">
 <h1>📦 Учёт товаров</h1>
 <div class="photo-row">
@@ -128,6 +132,7 @@ button:disabled { opacity: 0.6; cursor: not-allowed; }
 <span style="font-size:13px;color:#888;font-weight:500">Добавить фото</span>
 </div>
 <div class="photo-previews" id="photoPreviews"></div>
+
 <div class="form-group">
   <label>Название товара *</label>
   <input type="text" id="name" placeholder="Например: iPhone 13 Pro">
@@ -164,6 +169,7 @@ button:disabled { opacity: 0.6; cursor: not-allowed; }
 <input type="hidden" id="editId">
 <button class="primary" id="saveBtn" style="margin-top:8px;">Сохранить товар</button>
 </div>
+
 <div class="card">
 <div class="toolbar">
 <button id="exportCsv">📊 В Excel</button>
@@ -174,6 +180,7 @@ button:disabled { opacity: 0.6; cursor: not-allowed; }
 <input type="file" id="importInput" accept=".json,.zip,application/json,application/zip" style="display:none">
 <input type="file" id="excelInput" accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv" style="display:none">
 </div>
+
 <div class="card">
   <div class="form-group" style="margin-bottom: 12px;">
     <input type="text" id="search" placeholder="🔍 Поиск по названию или продавцу...">
@@ -205,22 +212,29 @@ button:disabled { opacity: 0.6; cursor: not-allowed; }
     </div>
   </div>
 </div>
+
 <div class="card" style="background:transparent; box-shadow:none; border:none; padding:0; margin-bottom:0;">
 <div class="items" id="itemsList"></div>
 </div>
+
 <div class="sticky-footer"><div class="stats" id="stats"></div></div>
+
 <div id="lightbox"><img id="lightboxImg" alt=""><button id="lightbox-close">Закрыть</button></div>
 <div id="detailModal"><div class="detail-content" id="detailContent"></div></div>
+
 <script>
 const isCapacitor = typeof Capacitor !== 'undefined' && !!Capacitor.Plugins;
 const Filesystem = isCapacitor ? Capacitor.Plugins.Filesystem : null;
 const Preferences = isCapacitor ? Capacitor.Plugins.Preferences : null;
 const Share = isCapacitor ? (Capacitor.Plugins.Share || null) : null;
+
 const $ = id => document.getElementById(id);
 const fmt = n => Number(n||0).toLocaleString('ru-RU',{maximumFractionDigits:2});
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
 let products = [];
 let currentPhotoFiles = [];
+
 function openDB() {
   return new Promise((resolve, reject) => {
     const req = indexedDB.open('ProductAppDB', 1);
@@ -268,6 +282,7 @@ async function loadProducts() {
   products = val ? JSON.parse(val) : [];
 }
 async function persist() { await prefSet('products', JSON.stringify(products)); }
+
 function compressImage(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -309,6 +324,8 @@ async function getPhotoUrl(filename) {
     }
   } catch { return null; }
 }
+
+
 async function deletePhoto(filename) {
   if (!filename) return;
   if (isCapacitor) {
@@ -317,6 +334,7 @@ async function deletePhoto(filename) {
     try { await dbDelete('photo_' + filename); } catch (e) {}
   }
 }
+
 $('clipBtn').onclick = () => $('photoInput').click();
 $('photoInput').onchange = e => {
   const files = e.target.files;
@@ -325,6 +343,7 @@ $('photoInput').onchange = e => {
   renderPhotoPreviews();
   e.target.value = '';
 };
+
 function renderPhotoPreviews() {
   const container = $('photoPreviews');
   container.innerHTML = '';
@@ -342,6 +361,7 @@ function renderPhotoPreviews() {
     };
   });
 }
+
 function calculateProfit() {
   const p = parseFloat($('purchasePrice').value) || 0;
   const s = parseFloat($('salePrice').value) || 0;
@@ -369,9 +389,7 @@ $('saveBtn').onclick = async () => {
         const b64 = await compressImage(item.file);
         await savePhotoBase64(filename, b64);
         savedFilenames.push(filename);
-      } else {
-        savedFilenames.push(item.originalFilename);
-      }
+      } else savedFilenames.push(item.originalFilename);
     }
     const data = {
       id, name,
@@ -391,7 +409,9 @@ $('saveBtn').onclick = async () => {
       if (i >= 0) {
         const oldPhotos = products[i].photoFilenames || [];
         const photosToDelete = oldPhotos.filter(fn => !savedFilenames.includes(fn));
-        for (const fn of photosToDelete) { await deletePhoto(fn); }
+        for (const fn of photosToDelete) {
+          await deletePhoto(fn);
+        }
         products[i] = data; 
       }
     } else {
@@ -439,18 +459,7 @@ function confirmDeleteItem() {
     $('deleteAccept').onclick = () => finish(true);
     overlay.onclick = e => { if (e.target === overlay) finish(false); };
     overlay.style.display = 'flex';
-  });
-}
 
-async function deleteItem(id) {
-  if (!await confirmDeleteItem()) return;
-  const p = products.find(x => x.id === id);
-  if (p && p.photoFilenames) {
-    for (const filename of p.photoFilenames) { await deletePhoto(filename); }
-  }
-  products = products.filter(x => x.id !== id);
-  await persist(); render();
-}
 async function openDetails(id) {
   const p = products.find(x => x.id === id); if (!p) return;
   const profit = p.salePrice - p.purchasePrice - (p.avitoCommission||0) - (p.friendCommission||0);
@@ -480,7 +489,8 @@ async function openDetails(id) {
     <div class="detail-actions">
       <button onclick="editItem('${p.id}'); closeDetails();">✎ Изменить</button>
       <button style="background:#ffebee;color:#c62828;" onclick="deleteItem('${p.id}'); closeDetails();">🗑 Удалить</button>
-    </div>`;
+    </div>
+  `;
   $('detailModal').style.display = 'flex';
   history.pushState({ modal: 'details' }, '');
 }
@@ -520,7 +530,6 @@ function sortProducts(arr, field, order) {
     let result = (typeof valA === 'number' && typeof valB === 'number') ? valA - valB : valA.localeCompare(valB, 'ru');
     return order === 'asc' ? result : -result;
   });
-}
 
 async function render() {
   const search = $('search').value.trim().toLowerCase();
@@ -541,13 +550,16 @@ async function render() {
     let thumbHtml = photos.length > 0 ? `<div class="thumb-container" data-id="${p.id}"><img class="thumb" data-first-photo="${esc(photos[0])}">${photos.length > 1 ? `<div class="thumb-count">+${photos.length - 1}</div>` : ''}</div>` : `<div class="thumb-container"><div class="thumb">📷</div></div>`;
     const isReceived = p.status === 'получен' || p.status === 'самовывоз получен';
     const statusClass = isReceived ? 'green' : 'yellow';
-    div.innerHTML = `${thumbHtml}
+    div.innerHTML = `
+      ${thumbHtml}
       <div class="item-info"><h3>${esc(p.name)}</h3><p><b>${fmt(p.purchasePrice)} ₽</b> -> <b>${fmt(p.salePrice)} ₽</b></p><p><span class="status-badge ${statusClass}">${p.status || '—'}</span></p></div>
       <div class="item-right"><div class="profit ${profit>=0?'pos':'neg'}">${fmt(profit)} ₽</div><div class="row-actions"><button class="action-btn" onclick="event.stopPropagation(); editItem('${p.id}')">✎</button><button class="action-btn" onclick="event.stopPropagation(); deleteItem('${p.id}')">🗑</button></div></div>`;
     fragment.appendChild(div);
   }
+  
   list.innerHTML = '';
   list.appendChild(fragment);
+  
   list.querySelectorAll('img[data-first-photo]').forEach(async img => {
     const url = await getPhotoUrl(img.dataset.firstPhoto);
     if (url) { img.src = url; img.parentElement.onclick = (e) => { e.stopPropagation(); openGalleryById(img.parentElement.dataset.id, img.dataset.firstPhoto); }; }
@@ -572,6 +584,7 @@ async function saveFileToDevice(blob, filename) {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 }
+
 $('exportCsv').onclick = async () => {
   try {
     const stored = await prefGet('products');
@@ -633,13 +646,16 @@ function validateImportedProducts(value) {
     ids.add(id);
     if (p.photoFilenames != null && !Array.isArray(p.photoFilenames)) throw new Error('Неверный список фото у ' + p.name);
     for (const fn of (p.photoFilenames || [])) {
-      if (typeof fn !== 'string' || !fn || fn.includes('/') || fn.includes('\\') || fn === '.' || fn === '..')
+      if (typeof fn !== 'string' || !fn || fn.includes('/') || fn.includes('') || fn === '.' || fn === '..')
         throw new Error('Неверное имя файла фото.');
     }
   }
   return value;
 }
 
+// ==========================================
+// ИМПОРТ ZIP / JSON С ВЫБОРОМ "ЗАМЕНИТЬ / ДОБАВИТЬ"
+// ==========================================
 async function readZipOrJson(f) {
   if (f.name.toLowerCase().endsWith('.zip')) {
     const zip = await JSZip.loadAsync(await f.arrayBuffer());
@@ -650,13 +666,15 @@ async function readZipOrJson(f) {
     for (const [path, fileObj] of Object.entries(zip.files)) {
       if (fileObj.dir || !path.startsWith('photos/')) continue;
       const filename = path.slice('photos/'.length);
-      if (!filename || filename.includes('/') || filename.includes('\\')) throw new Error('Плохое имя фото в архиве.');
+      if (!filename || filename.includes('/') || filename.includes('')) throw new Error('Плохое имя фото в архиве.');
       photoMap.set(filename, fileObj);
     }
+    // Проверяем, что все фото на месте
     const required = new Set(importedProducts.flatMap(p => p.photoFilenames || []));
     for (const filename of required) {
       if (!photoMap.has(filename)) throw new Error('В архиве нет фото ' + filename);
     }
+    // Читаем все фото в память (чтобы потом уже не падать)
     const photoData = new Map();
     for (const filename of required) photoData.set(filename, await photoMap.get(filename).async('base64'));
     return { products: importedProducts, photoData };
@@ -683,27 +701,33 @@ function chooseImportMode(importedCount, photosCount, currentCount) {
 async function applyImport(importedProducts, photoData, mode) {
   const baseTime = Date.now();
   let counter = 0;
+
   if (mode === 'replace') {
-    for (const p of products) {
-      if (p.photoFilenames) {
-        for (const fn of p.photoFilenames) await deletePhoto(fn);
-      }
-    }
+    // Просто перезаписываем
     for (const [filename, b64] of photoData) await savePhotoBase64(filename, b64);
     products = importedProducts;
     await persist();
     await render();
     return { added: importedProducts.length, skipped: 0, replaced: true };
   }
-  const existingKeys = new Set(mode === 'add-new' ? products.map(p => (p.name||'').trim().toLowerCase() + '|' + (Number(p.purchasePrice)||0)) : []);
+
+  // Дополнение
+  const existingKeys = new Set(
+    mode === 'add-new'
+      ? products.map(p => (p.name||'').trim().toLowerCase() + '|' + (Number(p.purchasePrice)||0))
+      : []
+  );
+
   let added = 0, skipped = 0;
   const newProducts = [];
+
   for (const p of importedProducts) {
     if (mode === 'add-new') {
       const key = (p.name||'').trim().toLowerCase() + '|' + (Number(p.purchasePrice)||0);
       if (existingKeys.has(key)) { skipped++; continue; }
       existingKeys.add(key);
     }
+
     const newId = String(baseTime + counter++);
     const newPhotos = [];
     for (const oldFilename of (p.photoFilenames || [])) {
@@ -714,9 +738,15 @@ async function applyImport(importedProducts, photoData, mode) {
       await savePhotoBase64(newFilename, b64);
       newPhotos.push(newFilename);
     }
-    newProducts.push({ ...p, id: newId, photoFilenames: newPhotos });
+
+    newProducts.push({
+      ...p,
+      id: newId,
+      photoFilenames: newPhotos
+    });
     added++;
   }
+
   products = [...newProducts, ...products];
   await persist();
   await render();
@@ -729,13 +759,18 @@ $('importInput').onchange = async e => {
   const btn = $('importBtn'); btn.textContent = '⏳...'; btn.disabled = true;
   try {
     const { products: imported, photoData } = await readZipOrJson(f);
+
+    // Если база пуста — импортируем без вопросов
     if (products.length === 0) {
       await applyImport(imported, photoData, 'replace');
       alert('Импорт завершён. Товаров: ' + imported.length + ', фото: ' + photoData.size);
       return;
     }
+
+    // Иначе — спрашиваем
     const mode = await chooseImportMode(imported.length, photoData.size, products.length);
-    if (!mode) return;
+    if (!mode) return; // отмена
+
     const result = await applyImport(imported, photoData, mode);
     if (result.replaced) {
       alert('Данные заменены.\nТоваров: ' + result.added + ', фото: ' + photoData.size);
@@ -749,13 +784,15 @@ $('importInput').onchange = async e => {
   } finally { btn.textContent = '📥 Импорт'; btn.disabled = false; e.target.value = ''; }
 };
 
+// ==========================================
+// ИМПОРТ ИЗ EXCEL (в дополнение к текущим)
+// ==========================================
 function parseNumLoose(v) {
   if (v == null || v === '') return 0;
   if (typeof v === 'number') return isFinite(v) ? v : 0;
   const s = String(v).replace(/\s+/g, '').replace(/,/g, '.').replace(/[^\d.\-]/g, '');
   const n = parseFloat(s); return isFinite(n) ? n : 0;
 }
-
 function parseDateLoose(v) {
   if (v == null || v === '') return '';
   if (v instanceof Date && !isNaN(v)) {
@@ -770,17 +807,12 @@ function parseDateLoose(v) {
     }
   }
   const s = String(v).trim();
-  let m = s.match(/^(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{2,4})$/);
-  if (m) {
-    let y = m[3];
-    if (y.length === 2) y = '20' + y;
-    return `${y}-${String(m[2]).padStart(2,'0')}-${String(m[1]).padStart(2,'0')}`;
-  }
-  m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
   if (m) return `${m[1]}-${String(m[2]).padStart(2,'0')}-${String(m[3]).padStart(2,'0')}`;
+  m = s.match(/^(\d{1,2})[.\/\-](\d{1,2})[.\/\-](\d{2,4})$/);
+  if (m) { let y = m[3]; if (y.length === 2) y = '20' + y; return `${y}-${String(m[2]).padStart(2,'0')}-${String(m[1]).padStart(2,'0')}`; }
   return '';
 }
-
 function mapStatusLoose(v) {
   const valid = ['оформлена доставка','передан в службу доставки','в пункте выдачи','получен','самовывоз оформлен','самовывоз получен'];
   if (v == null || v === '') return 'оформлена доставка';
@@ -793,7 +825,6 @@ function mapStatusLoose(v) {
   if (s.includes('передан') || s.includes('служб') || s.includes('пути')) return 'передан в службу доставки';
   return 'оформлена доставка';
 }
-
 function buildColumnMapping(headers) {
   const m = {}; const used = new Set();
   const n = v => String(v == null ? '' : v).toLowerCase().trim();
@@ -841,6 +872,7 @@ $('excelInput').onchange = async e => {
     const headers = rows[0].map(h => String(h == null ? '' : h).trim());
     const mapping = buildColumnMapping(headers);
     if (mapping.name === undefined) throw new Error('Не найден столбец «Название».');
+
     const parsed = [];
     for (let i = 1; i < rows.length; i++) {
       const row = rows[i];
@@ -860,7 +892,9 @@ $('excelInput').onchange = async e => {
         notes: mapping.notes !== undefined ? String(row[mapping.notes] == null ? '' : row[mapping.notes]).trim() : ''
       });
     }
+
     if (parsed.length === 0) throw new Error('Не найдено ни одной записи.');
+
     const btn = $('excelImportBtn'); btn.textContent = '⏳...'; btn.disabled = true;
     try {
       const baseTime = Date.now();
@@ -873,10 +907,17 @@ $('excelInput').onchange = async e => {
         existingKeys.add(key);
         newProducts.push({
           id: String(baseTime + counter++),
-          name: p.name, purchasePrice: p.purchasePrice, salePrice: p.salePrice,
-          avitoCommission: p.avitoCommission, friendCommission: p.friendCommission,
-          orderDate: p.orderDate, receiveDate: p.receiveDate, status: p.status,
-          seller: p.seller, notes: p.notes, photoFilenames: []
+          name: p.name,
+          purchasePrice: p.purchasePrice,
+          salePrice: p.salePrice,
+          avitoCommission: p.avitoCommission,
+          friendCommission: p.friendCommission,
+          orderDate: p.orderDate,
+          receiveDate: p.receiveDate,
+          status: p.status,
+          seller: p.seller,
+          notes: p.notes,
+          photoFilenames: []
         });
         added++;
       }
@@ -884,7 +925,7 @@ $('excelInput').onchange = async e => {
       products = [...newProducts, ...products];
       await persist();
       await render();
-      alert('Импорт из Excel завершён.\nДобавлено: ' + added + (skipped ? '\nПропущено дублей: ' + skipped : '') + '\n\n⚠️ Фото в Excel нет — их нужно добавить отдельно.');
+      alert('Импорт из Excel завершён.\nДобавлено: ' + added + (skipped ? '\nПропущено дублей: ' + skipped : '') + '\n\n⚠️ Фото в Excel нет — их нужно добавить отдельно (через скрипт-помощник).');
     } finally {
       btn.textContent = '📊 Из Excel'; btn.disabled = false;
     }
@@ -910,3 +951,17 @@ $('sortOrder').onchange = render;
 </script>
 </body>
 </html>
+}
+  });
+}
+async function deleteItem(id) {
+  if (!await confirmDeleteItem()) return;
+  const p = products.find(x => x.id === id);
+  if (p && p.photoFilenames) {
+    for (const filename of p.photoFilenames) {
+      await deletePhoto(filename);
+    }
+  }
+  products = products.filter(x => x.id !== id);
+  await persist(); render();
+}
