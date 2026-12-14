@@ -325,7 +325,6 @@ async function getPhotoUrl(filename) {
   } catch { return null; }
 }
 
-
 async function deletePhoto(filename) {
   if (!filename) return;
   if (isCapacitor) {
@@ -459,6 +458,19 @@ function confirmDeleteItem() {
     $('deleteAccept').onclick = () => finish(true);
     overlay.onclick = e => { if (e.target === overlay) finish(false); };
     overlay.style.display = 'flex';
+  });
+}
+async function deleteItem(id) {
+  if (!await confirmDeleteItem()) return;
+  const p = products.find(x => x.id === id);
+  if (p && p.photoFilenames) {
+    for (const filename of p.photoFilenames) {
+      await deletePhoto(filename);
+    }
+  }
+  products = products.filter(x => x.id !== id);
+  await persist(); render();
+}
 
 async function openDetails(id) {
   const p = products.find(x => x.id === id); if (!p) return;
@@ -530,6 +542,7 @@ function sortProducts(arr, field, order) {
     let result = (typeof valA === 'number' && typeof valB === 'number') ? valA - valB : valA.localeCompare(valB, 'ru');
     return order === 'asc' ? result : -result;
   });
+}
 
 async function render() {
   const search = $('search').value.trim().toLowerCase();
@@ -951,17 +964,3 @@ $('sortOrder').onchange = render;
 </script>
 </body>
 </html>
-}
-  });
-}
-async function deleteItem(id) {
-  if (!await confirmDeleteItem()) return;
-  const p = products.find(x => x.id === id);
-  if (p && p.photoFilenames) {
-    for (const filename of p.photoFilenames) {
-      await deletePhoto(filename);
-    }
-  }
-  products = products.filter(x => x.id !== id);
-  await persist(); render();
-}
