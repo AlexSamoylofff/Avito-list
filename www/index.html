@@ -325,6 +325,7 @@ async function getPhotoUrl(filename) {
   } catch { return null; }
 }
 
+// НОВОЕ: Функция для удаления фото из хранилища
 async function deletePhoto(filename) {
   if (!filename) return;
   if (isCapacitor) {
@@ -388,7 +389,9 @@ $('saveBtn').onclick = async () => {
         const b64 = await compressImage(item.file);
         await savePhotoBase64(filename, b64);
         savedFilenames.push(filename);
-      } else savedFilenames.push(item.originalFilename);
+      } else {
+        savedFilenames.push(item.originalFilename);
+      }
     }
     const data = {
       id, name,
@@ -403,9 +406,11 @@ $('saveBtn').onclick = async () => {
       notes: $('notes').value.trim(),
       photoFilenames: savedFilenames
     };
+    
     if (editId) { 
       const i = products.findIndex(p => p.id === editId); 
       if (i >= 0) {
+        // НОВОЕ: Очистка старых фото, которые были удалены при редактировании
         const oldPhotos = products[i].photoFilenames || [];
         const photosToDelete = oldPhotos.filter(fn => !savedFilenames.includes(fn));
         for (const fn of photosToDelete) {
@@ -416,6 +421,7 @@ $('saveBtn').onclick = async () => {
     } else {
       products.unshift(data);
     }
+    
     await persist(); clearForm(); render();
   } catch (e) { alert('Ошибка: ' + e.message); }
   finally { $('saveBtn').textContent = 'Сохранить товар'; $('saveBtn').disabled = false; }
@@ -460,14 +466,18 @@ function confirmDeleteItem() {
     overlay.style.display = 'flex';
   });
 }
+
 async function deleteItem(id) {
   if (!await confirmDeleteItem()) return;
+  
+  // НОВОЕ: Очистка фото из хранилища при удалении товара
   const p = products.find(x => x.id === id);
   if (p && p.photoFilenames) {
     for (const filename of p.photoFilenames) {
       await deletePhoto(filename);
     }
   }
+  
   products = products.filter(x => x.id !== id);
   await persist(); render();
 }
@@ -554,6 +564,7 @@ async function render() {
   $('stats').innerHTML = products.length ? `<div><span>Позиций:</span> <b>${filtered.length}</b></div><div><span>Прибыль:</span> <b style="color:${t.profit>=0?'#2e7d32':'#c62828'}">${fmt(t.profit)} ₽</b></div>` : '';
   if (!filtered.length) { list.innerHTML = `<div class="empty">Нет товаров</div>`; return; }
   
+  // ОПТИМИЗАЦИЯ: Использование DocumentFragment для минимизации перерисовок DOM
   const fragment = document.createDocumentFragment();
   for (const p of filtered) {
     const profit = p.salePrice - p.purchasePrice - (p.avitoCommission||0) - (p.friendCommission||0);
@@ -571,7 +582,7 @@ async function render() {
   }
   
   list.innerHTML = '';
-  list.appendChild(fragment);
+  list.appendChild(fragment); // Одно внедрение в DOM вместо множества
   
   list.querySelectorAll('img[data-first-photo]').forEach(async img => {
     const url = await getPhotoUrl(img.dataset.firstPhoto);
@@ -617,6 +628,7 @@ $('exportCsv').onclick = async () => {
 };
 
 $('exportJson').onclick = async () => {
+  // НОВОЕ: Проверка наличия библиотеки JSZip
   if (typeof JSZip === 'undefined') {
     alert('Библиотека JSZip не загружена. Убедитесь, что файл jszip.min.js находится в папке www.');
     return;
@@ -659,16 +671,13 @@ function validateImportedProducts(value) {
     ids.add(id);
     if (p.photoFilenames != null && !Array.isArray(p.photoFilenames)) throw new Error('Неверный список фото у ' + p.name);
     for (const fn of (p.photoFilenames || [])) {
-      if (typeof fn !== 'string' || !fn || fn.includes('/') || fn.includes('') || fn === '.' || fn === '..')
+      if (typeof fn !== 'string' || !fn || fn.includes('/') || fn.includes('\\') || fn === '.' || fn === '..')
         throw new Error('Неверное имя файла фото.');
     }
   }
   return value;
 }
 
-// ==========================================
-// ИМПОРТ ZIP / JSON С ВЫБОРОМ "ЗАМЕНИТЬ / ДОБАВИТЬ"
-// ==========================================
 async function readZipOrJson(f) {
   if (f.name.toLowerCase().endsWith('.zip')) {
     const zip = await JSZip.loadAsync(await f.arrayBuffer());
@@ -679,15 +688,13 @@ async function readZipOrJson(f) {
     for (const [path, fileObj] of Object.entries(zip.files)) {
       if (fileObj.dir || !path.startsWith('photos/')) continue;
       const filename = path.slice('photos/'.length);
-      if (!filename || filename.includes('/') || filename.includes('')) throw new Error('Плохое имя фото в архиве.');
+      if (!filename || filename.includes('/') || filename.includes('\\')) throw new Error('Плохое имя фото в архиве.');
       photoMap.set(filename, fileObj);
     }
-    // Проверяем, что все фото на месте
     const required = new Set(importedProducts.flatMap(p => p.photoFilenames || []));
     for (const filename of required) {
       if (!photoMap.has(filename)) throw new Error('В архиве нет фото ' + filename);
     }
-    // Читаем все фото в память (чтобы потом уже не падать)
     const photoData = new Map();
     for (const filename of required) photoData.set(filename, await photoMap.get(filename).async('base64'));
     return { products: importedProducts, photoData };
@@ -716,7 +723,12 @@ async function applyImport(importedProducts, photoData, mode) {
   let counter = 0;
 
   if (mode === 'replace') {
-    // Просто перезаписываем
+    // Очистка старых фото при полной замене
+    for (const p of products) {
+      if (p.photoFilenames) {
+        for (const fn of p.photoFilenames) await deletePhoto(fn);
+      }
+    }
     for (const [filename, b64] of photoData) await savePhotoBase64(filename, b64);
     products = importedProducts;
     await persist();
@@ -724,7 +736,6 @@ async function applyImport(importedProducts, photoData, mode) {
     return { added: importedProducts.length, skipped: 0, replaced: true };
   }
 
-  // Дополнение
   const existingKeys = new Set(
     mode === 'add-new'
       ? products.map(p => (p.name||'').trim().toLowerCase() + '|' + (Number(p.purchasePrice)||0))
@@ -773,16 +784,14 @@ $('importInput').onchange = async e => {
   try {
     const { products: imported, photoData } = await readZipOrJson(f);
 
-    // Если база пуста — импортируем без вопросов
     if (products.length === 0) {
       await applyImport(imported, photoData, 'replace');
       alert('Импорт завершён. Товаров: ' + imported.length + ', фото: ' + photoData.size);
       return;
     }
 
-    // Иначе — спрашиваем
     const mode = await chooseImportMode(imported.length, photoData.size, products.length);
-    if (!mode) return; // отмена
+    if (!mode) return;
 
     const result = await applyImport(imported, photoData, mode);
     if (result.replaced) {
@@ -797,15 +806,13 @@ $('importInput').onchange = async e => {
   } finally { btn.textContent = '📥 Импорт'; btn.disabled = false; e.target.value = ''; }
 };
 
-// ==========================================
-// ИМПОРТ ИЗ EXCEL (в дополнение к текущим)
-// ==========================================
 function parseNumLoose(v) {
   if (v == null || v === '') return 0;
   if (typeof v === 'number') return isFinite(v) ? v : 0;
   const s = String(v).replace(/\s+/g, '').replace(/,/g, '.').replace(/[^\d.\-]/g, '');
   const n = parseFloat(s); return isFinite(n) ? n : 0;
 }
+
 function parseDateLoose(v) {
   if (v == null || v === '') return '';
   if (v instanceof Date && !isNaN(v)) {
@@ -820,12 +827,22 @@ function parseDateLoose(v) {
     }
   }
   const s = String(v).trim();
-  let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  
+  // ИСПРАВЛЕНИЕ: Корректное регулярное выражение для ДД.ММ.ГГГГ или ДД/ММ/ГГ
+  let m = s.match(/^(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{2,4})$/);
+  if (m) {
+    let y = m[3];
+    if (y.length === 2) y = '20' + y;
+    return `${y}-${String(m[2]).padStart(2,'0')}-${String(m[1]).padStart(2,'0')}`;
+  }
+  
+  // Поддержка формата ГГГГ-ММ-ДД
+  m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
   if (m) return `${m[1]}-${String(m[2]).padStart(2,'0')}-${String(m[3]).padStart(2,'0')}`;
-  m = s.match(/^(\d{1,2})[.\/\-](\d{1,2})[.\/\-](\d{2,4})$/);
-  if (m) { let y = m[3]; if (y.length === 2) y = '20' + y; return `${y}-${String(m[2]).padStart(2,'0')}-${String(m[1]).padStart(2,'0')}`; }
+  
   return '';
 }
+
 function mapStatusLoose(v) {
   const valid = ['оформлена доставка','передан в службу доставки','в пункте выдачи','получен','самовывоз оформлен','самовывоз получен'];
   if (v == null || v === '') return 'оформлена доставка';
@@ -838,6 +855,7 @@ function mapStatusLoose(v) {
   if (s.includes('передан') || s.includes('служб') || s.includes('пути')) return 'передан в службу доставки';
   return 'оформлена доставка';
 }
+
 function buildColumnMapping(headers) {
   const m = {}; const used = new Set();
   const n = v => String(v == null ? '' : v).toLowerCase().trim();
@@ -852,6 +870,7 @@ function buildColumnMapping(headers) {
     ['status', ['статус','status'], []],
     ['seller', ['продавец','seller'], ['прод']],
     ['notes', ['заметки','комментарий','notes','comment'], ['замет','коммент']]
+    // УДАЛЕНО: правило для 'avitoUrl', так как функционал убран
   ];
   rules.forEach(([f, ex, pt]) => headers.forEach((h,i) => {
     if (m[f] !== undefined || used.has(i)) return;
@@ -903,6 +922,7 @@ $('excelInput').onchange = async e => {
         status: mapping.status !== undefined ? mapStatusLoose(row[mapping.status]) : 'оформлена доставка',
         seller: mapping.seller !== undefined ? String(row[mapping.seller] == null ? '' : row[mapping.seller]).trim() : '',
         notes: mapping.notes !== undefined ? String(row[mapping.notes] == null ? '' : row[mapping.notes]).trim() : ''
+        // УДАЛЕНО: avitoUrl из парсинга
       });
     }
 
@@ -938,7 +958,7 @@ $('excelInput').onchange = async e => {
       products = [...newProducts, ...products];
       await persist();
       await render();
-      alert('Импорт из Excel завершён.\nДобавлено: ' + added + (skipped ? '\nПропущено дублей: ' + skipped : '') + '\n\n⚠️ Фото в Excel нет — их нужно добавить отдельно (через скрипт-помощник).');
+      alert('Импорт из Excel завершён.\nДобавлено: ' + added + (skipped ? '\nПропущено дублей: ' + skipped : '') + '\n\n⚠️ Фото в Excel нет — их нужно добавить отдельно.');
     } finally {
       btn.textContent = '📊 Из Excel'; btn.disabled = false;
     }
