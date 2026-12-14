@@ -96,6 +96,19 @@ button:disabled { opacity: 0.6; cursor: not-allowed; }
 .confirm-replace { background: #d93025; color: #fff; }
 .confirm-add { background: #1877f2; color: #fff; }
 .confirm-add-new { background: #2e7d32; color: #fff; }
+
+/* Новые стили для кнопки отмены и очистки поиска */
+.form-actions { display: flex; gap: 10px; margin-top: 8px; }
+.form-actions button { flex: 1; }
+.search-wrapper { position: relative; margin-bottom: 12px; }
+.search-wrapper input { padding-right: 40px; }
+#clearSearch {
+  position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
+  background: transparent; border: none; font-size: 18px; color: #999;
+  cursor: pointer; padding: 0; width: 24px; height: 24px;
+  display: none; align-items: center; justify-content: center;
+}
+#clearSearch:active { color: #1a1a1a; }
 </style>
 </head>
 <body>
@@ -167,7 +180,12 @@ button:disabled { opacity: 0.6; cursor: not-allowed; }
 <div class="form-group"><label>Продавец</label><input type="text" id="seller" placeholder="Имя или никнейм"></div>
 <div class="form-group"><label>Заметки</label><input type="text" id="notes" placeholder="Любая доп. информация"></div>
 <input type="hidden" id="editId">
-<button class="primary" id="saveBtn" style="margin-top:8px;">Сохранить товар</button>
+
+<!-- Обновленный блок кнопок с кнопкой Отмены -->
+<div class="form-actions">
+  <button class="primary" id="saveBtn">Сохранить товар</button>
+  <button id="cancelEditBtn" style="display: none;">Отмена</button>
+</div>
 </div>
 
 <div class="card">
@@ -182,8 +200,10 @@ button:disabled { opacity: 0.6; cursor: not-allowed; }
 </div>
 
 <div class="card">
-  <div class="form-group" style="margin-bottom: 12px;">
+  <!-- Обновленный поиск с крестиком -->
+  <div class="search-wrapper">
     <input type="text" id="search" placeholder="🔍 Поиск по названию или продавцу...">
+    <button id="clearSearch">✕</button>
   </div>
   <div class="form-row" style="margin-bottom: 0;">
     <div class="form-group">
@@ -325,7 +345,6 @@ async function getPhotoUrl(filename) {
   } catch { return null; }
 }
 
-// НОВОЕ: Функция для удаления фото из хранилища
 async function deletePhoto(filename) {
   if (!filename) return;
   if (isCapacitor) {
@@ -410,7 +429,6 @@ $('saveBtn').onclick = async () => {
     if (editId) { 
       const i = products.findIndex(p => p.id === editId); 
       if (i >= 0) {
-        // НОВОЕ: Очистка старых фото, которые были удалены при редактировании
         const oldPhotos = products[i].photoFilenames || [];
         const photosToDelete = oldPhotos.filter(fn => !savedFilenames.includes(fn));
         for (const fn of photosToDelete) {
@@ -431,10 +449,17 @@ function clearForm() {
   ['editId','name','purchasePrice','salePrice','avitoCommission','friendCommission','orderDate','receiveDate','seller','notes'].forEach(id => $(id).value = '');
   $('status').value = 'оформлена доставка';
   $('saveBtn').textContent = 'Сохранить товар';
+  $('cancelEditBtn').style.display = 'none'; // Скрываем кнопку отмены
   $('orderDate').value = new Date().toISOString().slice(0,10);
   currentPhotoFiles.forEach(item => { if (item.url.startsWith('blob:')) URL.revokeObjectURL(item.url); });
   currentPhotoFiles = []; renderPhotoPreviews(); calculateProfit();
 }
+
+// НОВОЕ: Обработчик кнопки отмены
+$('cancelEditBtn').onclick = () => {
+  clearForm();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+};
 
 async function editItem(id) {
   const p = products.find(x => x.id === id); if (!p) return;
@@ -453,6 +478,7 @@ async function editItem(id) {
   }
   renderPhotoPreviews(); calculateProfit();
   $('saveBtn').textContent = 'Обновить товар';
+  $('cancelEditBtn').style.display = 'block'; // Показываем кнопку отмены
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
@@ -469,15 +495,12 @@ function confirmDeleteItem() {
 
 async function deleteItem(id) {
   if (!await confirmDeleteItem()) return;
-  
-  // НОВОЕ: Очистка фото из хранилища при удалении товара
   const p = products.find(x => x.id === id);
   if (p && p.photoFilenames) {
     for (const filename of p.photoFilenames) {
       await deletePhoto(filename);
     }
   }
-  
   products = products.filter(x => x.id !== id);
   await persist(); render();
 }
@@ -497,15 +520,20 @@ async function openDetails(id) {
     }
     photosHtml += '</div>';
   }
+  
+  // НОВОЕ: Добавлены даты оформления, получения и заметки в карточку
   $('detailContent').innerHTML = `
     <div class="detail-header"><h2>${esc(p.name)}</h2><button class="close-btn" onclick="closeDetails()">✕</button></div>
     ${photosHtml}
     <div class="detail-row"><span class="detail-label">Статус</span><span class="status-badge ${statusClass}">${p.status || '—'}</span></div>
+    <div class="detail-row"><span class="detail-label">Дата оформления</span><span class="detail-value">${p.orderDate || '—'}</span></div>
+    <div class="detail-row"><span class="detail-label">Дата получения</span><span class="detail-value">${p.receiveDate || '—'}</span></div>
     <div class="detail-row"><span class="detail-label">Покупка</span><span class="detail-value">${fmt(p.purchasePrice)} ₽</span></div>
     <div class="detail-row"><span class="detail-label">Продажа</span><span class="detail-value">${fmt(p.salePrice)} ₽</span></div>
     <div class="detail-row"><span class="detail-label">Комиссия Авито</span><span class="detail-value">${fmt(p.avitoCommission)} ₽</span></div>
-    <div class="detail-row"><span class="detail-label">Комиссия родственников/друзей</span><span class="detail-value">${fmt(p.friendCommission)} ₽</span></div>
+    <div class="detail-row"><span class="detail-label">Комиссия род./друзей</span><span class="detail-value">${fmt(p.friendCommission)} ₽</span></div>
     <div class="detail-row"><span class="detail-label">Продавец</span><span class="detail-value">${esc(p.seller || '—')}</span></div>
+    <div class="detail-row"><span class="detail-label">Заметки</span><span class="detail-value" style="text-align:left; max-width:60%; word-break:break-word;">${esc(p.notes || '—')}</span></div>
     <div class="detail-row" style="border:none;"><span class="detail-label" style="font-size:12px;">Добавлено</span><span class="detail-value" style="font-size:12px; color:#999;">${dateAdded}</span></div>
     <div class="detail-profit-box ${profit>=0?'':'neg'}"><span>Прибыль:</span><b>${fmt(profit)} ₽</b></div>
     <div class="detail-actions">
@@ -516,6 +544,7 @@ async function openDetails(id) {
   $('detailModal').style.display = 'flex';
   history.pushState({ modal: 'details' }, '');
 }
+
 function closeDetails(isBack = false) {
   $('detailModal').style.display = 'none';
   if (!isBack && history.state && history.state.modal === 'details') history.back();
@@ -564,7 +593,6 @@ async function render() {
   $('stats').innerHTML = products.length ? `<div><span>Позиций:</span> <b>${filtered.length}</b></div><div><span>Прибыль:</span> <b style="color:${t.profit>=0?'#2e7d32':'#c62828'}">${fmt(t.profit)} ₽</b></div>` : '';
   if (!filtered.length) { list.innerHTML = `<div class="empty">Нет товаров</div>`; return; }
   
-  // ОПТИМИЗАЦИЯ: Использование DocumentFragment для минимизации перерисовок DOM
   const fragment = document.createDocumentFragment();
   for (const p of filtered) {
     const profit = p.salePrice - p.purchasePrice - (p.avitoCommission||0) - (p.friendCommission||0);
@@ -582,7 +610,7 @@ async function render() {
   }
   
   list.innerHTML = '';
-  list.appendChild(fragment); // Одно внедрение в DOM вместо множества
+  list.appendChild(fragment);
   
   list.querySelectorAll('img[data-first-photo]').forEach(async img => {
     const url = await getPhotoUrl(img.dataset.firstPhoto);
@@ -628,7 +656,6 @@ $('exportCsv').onclick = async () => {
 };
 
 $('exportJson').onclick = async () => {
-  // НОВОЕ: Проверка наличия библиотеки JSZip
   if (typeof JSZip === 'undefined') {
     alert('Библиотека JSZip не загружена. Убедитесь, что файл jszip.min.js находится в папке www.');
     return;
@@ -723,7 +750,6 @@ async function applyImport(importedProducts, photoData, mode) {
   let counter = 0;
 
   if (mode === 'replace') {
-    // Очистка старых фото при полной замене
     for (const p of products) {
       if (p.photoFilenames) {
         for (const fn of p.photoFilenames) await deletePhoto(fn);
@@ -783,16 +809,13 @@ $('importInput').onchange = async e => {
   const btn = $('importBtn'); btn.textContent = '⏳...'; btn.disabled = true;
   try {
     const { products: imported, photoData } = await readZipOrJson(f);
-
     if (products.length === 0) {
       await applyImport(imported, photoData, 'replace');
       alert('Импорт завершён. Товаров: ' + imported.length + ', фото: ' + photoData.size);
       return;
     }
-
     const mode = await chooseImportMode(imported.length, photoData.size, products.length);
     if (!mode) return;
-
     const result = await applyImport(imported, photoData, mode);
     if (result.replaced) {
       alert('Данные заменены.\nТоваров: ' + result.added + ', фото: ' + photoData.size);
@@ -827,19 +850,14 @@ function parseDateLoose(v) {
     }
   }
   const s = String(v).trim();
-  
-  // ИСПРАВЛЕНИЕ: Корректное регулярное выражение для ДД.ММ.ГГГГ или ДД/ММ/ГГ
   let m = s.match(/^(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{2,4})$/);
   if (m) {
     let y = m[3];
     if (y.length === 2) y = '20' + y;
     return `${y}-${String(m[2]).padStart(2,'0')}-${String(m[1]).padStart(2,'0')}`;
   }
-  
-  // Поддержка формата ГГГГ-ММ-ДД
   m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
   if (m) return `${m[1]}-${String(m[2]).padStart(2,'0')}-${String(m[3]).padStart(2,'0')}`;
-  
   return '';
 }
 
@@ -870,7 +888,6 @@ function buildColumnMapping(headers) {
     ['status', ['статус','status'], []],
     ['seller', ['продавец','seller'], ['прод']],
     ['notes', ['заметки','комментарий','notes','comment'], ['замет','коммент']]
-    // УДАЛЕНО: правило для 'avitoUrl', так как функционал убран
   ];
   rules.forEach(([f, ex, pt]) => headers.forEach((h,i) => {
     if (m[f] !== undefined || used.has(i)) return;
@@ -922,7 +939,6 @@ $('excelInput').onchange = async e => {
         status: mapping.status !== undefined ? mapStatusLoose(row[mapping.status]) : 'оформлена доставка',
         seller: mapping.seller !== undefined ? String(row[mapping.seller] == null ? '' : row[mapping.seller]).trim() : '',
         notes: mapping.notes !== undefined ? String(row[mapping.notes] == null ? '' : row[mapping.notes]).trim() : ''
-        // УДАЛЕНО: avitoUrl из парсинга
       });
     }
 
@@ -967,7 +983,22 @@ $('excelInput').onchange = async e => {
   }
 };
 
-$('search').oninput = render;
+// НОВОЕ: Логика очистки поиска
+const searchInput = $('search');
+const clearSearchBtn = $('clearSearch');
+
+searchInput.addEventListener('input', () => {
+  clearSearchBtn.style.display = searchInput.value.length > 0 ? 'flex' : 'none';
+  render();
+});
+
+clearSearchBtn.onclick = () => {
+  searchInput.value = '';
+  clearSearchBtn.style.display = 'none';
+  render();
+  searchInput.focus();
+};
+
 $('sortField').onchange = render;
 $('sortOrder').onchange = render;
 
