@@ -97,7 +97,6 @@ button:disabled { opacity: 0.6; cursor: not-allowed; }
 .confirm-add { background: #1877f2; color: #fff; }
 .confirm-add-new { background: #2e7d32; color: #fff; }
 
-/* Новые стили для кнопки отмены и очистки поиска */
 .form-actions { display: flex; gap: 10px; margin-top: 8px; }
 .form-actions button { flex: 1; }
 .search-wrapper { position: relative; margin-bottom: 12px; }
@@ -181,7 +180,6 @@ button:disabled { opacity: 0.6; cursor: not-allowed; }
 <div class="form-group"><label>Заметки</label><input type="text" id="notes" placeholder="Любая доп. информация"></div>
 <input type="hidden" id="editId">
 
-<!-- Обновленный блок кнопок с кнопкой Отмены -->
 <div class="form-actions">
   <button class="primary" id="saveBtn">Сохранить товар</button>
   <button id="cancelEditBtn" style="display: none;">Отмена</button>
@@ -200,7 +198,6 @@ button:disabled { opacity: 0.6; cursor: not-allowed; }
 </div>
 
 <div class="card">
-  <!-- Обновленный поиск с крестиком -->
   <div class="search-wrapper">
     <input type="text" id="search" placeholder="🔍 Поиск по названию или продавцу...">
     <button id="clearSearch">✕</button>
@@ -445,17 +442,25 @@ $('saveBtn').onclick = async () => {
   finally { $('saveBtn').textContent = 'Сохранить товар'; $('saveBtn').disabled = false; }
 };
 
+// ИСПРАВЛЕНО: локальная дата вместо UTC, чтобы не уезжать на день вперёд вечером
+function getLocalToday() {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
 function clearForm() {
   ['editId','name','purchasePrice','salePrice','avitoCommission','friendCommission','orderDate','receiveDate','seller','notes'].forEach(id => $(id).value = '');
   $('status').value = 'оформлена доставка';
   $('saveBtn').textContent = 'Сохранить товар';
-  $('cancelEditBtn').style.display = 'none'; // Скрываем кнопку отмены
-  $('orderDate').value = new Date().toISOString().slice(0,10);
+  $('cancelEditBtn').style.display = 'none';
+  $('orderDate').value = getLocalToday();
   currentPhotoFiles.forEach(item => { if (item.url.startsWith('blob:')) URL.revokeObjectURL(item.url); });
   currentPhotoFiles = []; renderPhotoPreviews(); calculateProfit();
 }
 
-// НОВОЕ: Обработчик кнопки отмены
 $('cancelEditBtn').onclick = () => {
   clearForm();
   window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -478,7 +483,7 @@ async function editItem(id) {
   }
   renderPhotoPreviews(); calculateProfit();
   $('saveBtn').textContent = 'Обновить товар';
-  $('cancelEditBtn').style.display = 'block'; // Показываем кнопку отмены
+  $('cancelEditBtn').style.display = 'block';
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
@@ -521,7 +526,6 @@ async function openDetails(id) {
     photosHtml += '</div>';
   }
   
-  // НОВОЕ: Добавлены даты оформления, получения и заметки в карточку
   $('detailContent').innerHTML = `
     <div class="detail-header"><h2>${esc(p.name)}</h2><button class="close-btn" onclick="closeDetails()">✕</button></div>
     ${photosHtml}
@@ -836,10 +840,15 @@ function parseNumLoose(v) {
   const n = parseFloat(s); return isFinite(n) ? n : 0;
 }
 
+// ИСПРАВЛЕНО: используем UTC-методы, чтобы не было сдвига на день из-за часового пояса.
+// При cellDates: true XLSX создаёт Date в UTC-полночь. Если брать локальные методы,
+// в отрицательных зонах (UTC-5, UTC-3 и т.д.) дата уезжает на день назад.
 function parseDateLoose(v) {
   if (v == null || v === '') return '';
   if (v instanceof Date && !isNaN(v)) {
-    const y = v.getFullYear(), m = String(v.getMonth()+1).padStart(2,'0'), d = String(v.getDate()).padStart(2,'0');
+    const y = v.getUTCFullYear();
+    const m = String(v.getUTCMonth() + 1).padStart(2, '0');
+    const d = String(v.getUTCDate()).padStart(2, '0');
     return `${y}-${m}-${d}`;
   }
   if (typeof v === 'number' && v > 25000 && v < 80000) {
@@ -983,7 +992,6 @@ $('excelInput').onchange = async e => {
   }
 };
 
-// НОВОЕ: Логика очистки поиска
 const searchInput = $('search');
 const clearSearchBtn = $('clearSearch');
 
