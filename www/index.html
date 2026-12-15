@@ -685,6 +685,7 @@ $('saveBtn').onclick = async () => {
     }
     await persist();
     await prefRemove('draft');
+    $('draftBanner').classList.remove('show');
     clearForm();
     render();
   } catch (e) { alert('Ошибка: ' + e.message); }
@@ -975,30 +976,83 @@ async function render() {
   for (const p of filtered) {
     const profit = p.salePrice - p.purchasePrice - (p.avitoCommission||0) - (p.friendCommission||0);
     const div = document.createElement('div'); div.className = 'item';
+
     let longPressTimer = null;
     let longPressFired = false;
+    let startX = 0, startY = 0;
+    let moved = false;
+    let pressActive = false;
+
+    const TAP_MOVE_THRESHOLD = 12;
+    const LONG_PRESS_MS = 500;
+
+    const isInteractiveTarget = (e) => {
+      return e.target.closest('.row-actions') || e.target.closest('.thumb-container');
+    };
 
     const startPress = (e) => {
-      if (e.target.closest('.row-actions')) return;
-      if (e.target.closest('.thumb-container')) return;
+      if (isInteractiveTarget(e)) return;
+      pressActive = true;
       longPressFired = false;
+      moved = false;
+      if (e.touches && e.touches[0]) {
+        startX = e.touches[0].clientX;
+        startY = e.touches[0].clientY;
+      } else {
+        startX = e.clientX;
+        startY = e.clientY;
+      }
+      if (longPressTimer) clearTimeout(longPressTimer);
       longPressTimer = setTimeout(() => {
-        longPressFired = true;
-        if (navigator.vibrate) navigator.vibrate(30);
-        openStatusSheet(p.id);
-      }, 500);
+        if (!moved && pressActive) {
+          longPressFired = true;
+          if (navigator.vibrate) navigator.vibrate(30);
+          openStatusSheet(p.id);
+        }
+      }, LONG_PRESS_MS);
     };
-    const cancelPress = () => { if (longPressTimer) { clearTimeout(longPressTimer); longPressTimer = null; } };
+
+    const movePress = (e) => {
+      if (!pressActive) return;
+      let x, y;
+      if (e.touches && e.touches[0]) {
+        x = e.touches[0].clientX;
+        y = e.touches[0].clientY;
+      } else {
+        x = e.clientX;
+        y = e.clientY;
+      }
+      if (Math.abs(x - startX) > TAP_MOVE_THRESHOLD || Math.abs(y - startY) > TAP_MOVE_THRESHOLD) {
+        moved = true;
+        if (longPressTimer) { clearTimeout(longPressTimer); longPressTimer = null; }
+      }
+    };
+
     const endPress = (e) => {
-      cancelPress();
-      if (longPressFired) { e.preventDefault(); e.stopPropagation(); return; }
-      if (!e.target.closest('.row-actions')) openDetails(p.id);
+      if (longPressTimer) { clearTimeout(longPressTimer); longPressTimer = null; }
+      if (!pressActive) return;
+      pressActive = false;
+      if (longPressFired) {
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
+      if (moved) return;
+      if (isInteractiveTarget(e)) return;
+      openDetails(p.id);
     };
+
+    const cancelPress = () => {
+      if (longPressTimer) { clearTimeout(longPressTimer); longPressTimer = null; }
+      pressActive = false;
+    };
+
     div.addEventListener('touchstart', startPress, { passive: true });
+    div.addEventListener('touchmove', movePress, { passive: true });
     div.addEventListener('touchend', endPress);
-    div.addEventListener('touchmove', cancelPress, { passive: true });
     div.addEventListener('touchcancel', cancelPress, { passive: true });
     div.addEventListener('mousedown', startPress);
+    div.addEventListener('mousemove', movePress);
     div.addEventListener('mouseup', endPress);
     div.addEventListener('mouseleave', cancelPress);
 
@@ -1386,24 +1440,18 @@ $('excelInput').onchange = async e => {
 function getProfit(p) {
   return (Number(p.salePrice)||0) - (Number(p.purchasePrice)||0) - (Number(p.avitoCommission)||0) - (Number(p.friendCommission)||0);
 }
-
 function getDateKey(isoDate) {
   if (!isoDate) return null;
   const m = String(isoDate).match(/^(\d{4})-(\d{2})-(\d{2})/);
-  if (!m) return null;
-  return `${m[1]}-${m[2]}-${m[3]}`;
+  return m ? `${m[1]}-${m[2]}-${m[3]}` : null;
 }
-
 function getMonthKey(isoDate) {
   if (!isoDate) return null;
   const m = String(isoDate).match(/^(\d{4})-(\d{2})/);
   return m ? `${m[1]}-${m[2]}` : null;
 }
 
-function openStats() {
-  $('statsModal').style.display = 'flex';
-  renderStats();
-}
+function openStats() { $('statsModal').style.display = 'flex'; renderStats(); }
 function closeStats() { $('statsModal').style.display = 'none'; }
 
 function renderStats() {
@@ -1412,7 +1460,6 @@ function renderStats() {
     body.innerHTML = '<div class="stats-card"><div class="stats-sub" style="text-align:center; padding:20px 0;">Пока нет товаров для анализа</div></div>';
     return;
   }
-
   const totalProfit = products.reduce((a, p) => a + getProfit(p), 0);
   const totalCost = products.reduce((a, p) => a + (Number(p.purchasePrice)||0), 0);
   const totalRevenue = products.reduce((a, p) => a + (Number(p.salePrice)||0), 0);
