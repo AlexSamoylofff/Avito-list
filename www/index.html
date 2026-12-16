@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="theme-color" content="#1877f2">
 <title>Учёт товаров</title>
 <link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -35,9 +36,10 @@ button:disabled { opacity: 0.6; cursor: not-allowed; }
 .profit-box span:first-child { font-weight: 600; color: #444; font-size:15px; }
 .profit-box #profitDisplay { font-weight: 800; font-size: 22px; }
 .items{display:flex;flex-direction:column;gap:12px}
-.item{display:flex;gap:12px;padding:14px;border:1px solid #f0f0f0;border-radius:14px;align-items:flex-start;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.02); cursor: pointer; transition: transform 0.1s; user-select: none;}
+.item{display:flex;gap:12px;padding:14px;border:1px solid #f0f0f0;border-radius:14px;align-items:flex-start;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.02); cursor: pointer; transition: transform 0.1s;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation;}
 .item:active { transform: scale(0.99); }
-.item .thumb-container{position:relative;width:64px;height:64px;flex-shrink:0;border-radius:10px;overflow:hidden}
+.item .thumb-container{position:relative;width:64px;height:64px;flex-shrink:0;border-radius:10px;overflow:hidden; -webkit-touch-callout: none;}
 .item .thumb{width:100%;height:100%;object-fit:cover;background:#f0f0f0;display:flex;align-items:center;justify-content:center;color:#999;font-size:24px}
 .item .thumb-count{position:absolute;bottom:0;right:0;background:rgba(0,0,0,0.7);color:#fff;font-size:10px;padding:2px 6px;border-radius:4px 0 0 0;font-weight:600}
 .item-info{flex:1;min-width:0; pointer-events: none;}
@@ -422,15 +424,26 @@ function getStatusClass(status) {
   return 'yellow';
 }
 
+// ============ INDEXEDDB SINGLETON ============
+let dbInstance = null;
+let dbOpeningPromise = null;
+
 function openDB() {
-  return new Promise((resolve, reject) => {
+  if (dbInstance) return Promise.resolve(dbInstance);
+  if (dbOpeningPromise) return dbOpeningPromise;
+  dbOpeningPromise = new Promise((resolve, reject) => {
     const req = indexedDB.open('ProductAppDB', 1);
     req.onupgradeneeded = (e) => {
       if (!e.target.result.objectStoreNames.contains('photos')) e.target.result.createObjectStore('photos');
     };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
+    req.onsuccess = () => {
+      dbInstance = req.result;
+      dbInstance.onclose = () => { dbInstance = null; dbOpeningPromise = null; };
+      resolve(dbInstance);
+    };
+    req.onerror = () => { dbOpeningPromise = null; reject(req.error); };
   });
+  return dbOpeningPromise;
 }
 async function dbPut(key, value) {
   const db = await openDB();
@@ -456,13 +469,21 @@ async function dbDelete(key) {
     tx.oncomplete = res; tx.onerror = rej;
   });
 }
+
 async function prefGet(key) {
   if (isCapacitor) return (await Preferences.get({ key })).value;
   return localStorage.getItem(key);
 }
 async function prefSet(key, value) {
-  if (isCapacitor) return await Preferences.set({ key, value });
-  localStorage.setItem(key, value);
+  try {
+    if (isCapacitor) return await Preferences.set({ key, value });
+    localStorage.setItem(key, value);
+  } catch (e) {
+    if (e && (e.name === 'QuotaExceededError' || /quota/i.test(String(e.message)))) {
+      throw new Error('Недостаточно места на устройстве для сохранения данных');
+    }
+    throw e;
+  }
 }
 async function prefRemove(key) {
   if (isCapacitor) return await Preferences.remove({ key });
@@ -506,7 +527,8 @@ function updateTrashBtn() {
   }
 }
 
-function compressImage(file) {
+// ============ СЖАТИЕ ФОТО (createImageBitmap с защитой от OOM) ============
+function compressImageOld(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.readAsDataURL(file);
@@ -528,12 +550,70 @@ function compressImage(file) {
     reader.onerror = reject;
   });
 }
+
+async function compressImage(file) {
+  const maxSize = 800;
+  if (typeof createImageBitmap === 'function') {
+    try {
+      // Получаем исходные размеры без полного декодирования в canvas
+      let originalW, originalH;
+      try {
+        const img = new Image();
+        const url = URL.createObjectURL(file);
+        await new Promise((res, rej) => {
+          img.onload = res;
+          img.onerror = () => rej(new Error('load failed'));
+          img.src = url;
+        });
+        originalW = img.naturalWidth;
+        originalH = img.naturalHeight;
+        URL.revokeObjectURL(url);
+      } catch (e) {
+        return await compressImageOld(file);
+      }
+
+      const opts = { resizeQuality: 'high' };
+      if (originalW >= originalH && originalW > maxSize) {
+        opts.resizeWidth = maxSize;
+      } else if (originalH > maxSize) {
+        opts.resizeHeight = maxSize;
+      }
+
+      let bitmap;
+      if (opts.resizeWidth || opts.resizeHeight) {
+        bitmap = await createImageBitmap(file, opts);
+      } else {
+        bitmap = await createImageBitmap(file);
+      }
+
+      const canvas = document.createElement('canvas');
+      canvas.width = bitmap.width;
+      canvas.height = bitmap.height;
+      canvas.getContext('2d').drawImage(bitmap, 0, 0);
+      if (bitmap.close) bitmap.close();
+
+      return canvas.toDataURL('image/jpeg', 0.6).split(',')[1];
+    } catch (e) {
+      console.warn('createImageBitmap failed, fallback', e);
+      return await compressImageOld(file);
+    }
+  }
+  return await compressImageOld(file);
+}
+
 async function savePhotoBase64(filename, b64) {
-  if (isCapacitor) {
-    try { await Filesystem.mkdir({ path: 'photos', directory: 'DATA', recursive: true }); } catch (e) {}
-    await Filesystem.writeFile({ path: `photos/${filename}`, data: b64, directory: 'DATA', recursive: true });
-  } else {
-    await dbPut('photo_' + filename, b64);
+  try {
+    if (isCapacitor) {
+      try { await Filesystem.mkdir({ path: 'photos', directory: 'DATA', recursive: true }); } catch (e) {}
+      await Filesystem.writeFile({ path: `photos/${filename}`, data: b64, directory: 'DATA', recursive: true });
+    } else {
+      await dbPut('photo_' + filename, b64);
+    }
+  } catch (e) {
+    if (e && (e.name === 'QuotaExceededError' || /quota/i.test(String(e.message || '')))) {
+      throw new Error('Недостаточно места на устройстве для сохранения фото');
+    }
+    throw e;
   }
 }
 async function getPhotoUrl(filename) {
@@ -556,7 +636,8 @@ async function deletePhoto(filename) {
   }
 }
 
-// ============ ЧЕРНОВИК ФОРМЫ ============
+// ============ ЧЕРНОВИК ФОРМЫ (синхронный localStorage) ============
+const DRAFT_KEY = 'draft_v2';
 let draftSaveTimer = null;
 
 function collectFormData() {
@@ -583,18 +664,26 @@ function isFormEmpty(data) {
          data.editId === '';
 }
 
-async function saveDraftNow() {
+function saveDraftNow() {
   const data = collectFormData();
-  if (isFormEmpty(data)) {
-    await prefRemove('draft');
-    return;
+  try {
+    if (isFormEmpty(data)) {
+      localStorage.removeItem(DRAFT_KEY);
+    } else {
+      localStorage.setItem(DRAFT_KEY, JSON.stringify(data));
+    }
+  } catch (e) {
+    console.warn('Draft save failed', e);
   }
-  await prefSet('draft', JSON.stringify(data));
 }
 
 function scheduleDraftSave() {
   if (draftSaveTimer) clearTimeout(draftSaveTimer);
   draftSaveTimer = setTimeout(() => { saveDraftNow(); }, 500);
+}
+
+function clearDraft() {
+  try { localStorage.removeItem(DRAFT_KEY); } catch (e) {}
 }
 
 function applyDraft(data) {
@@ -616,27 +705,28 @@ function applyDraft(data) {
   }
 }
 
-async function checkDraft() {
-  const val = await prefGet('draft');
+function checkDraft() {
+  let val = null;
+  try { val = localStorage.getItem(DRAFT_KEY); } catch (e) {}
   if (!val) return;
   try {
     const data = JSON.parse(val);
-    if (isFormEmpty(data)) { await prefRemove('draft'); return; }
+    if (isFormEmpty(data)) { clearDraft(); return; }
     $('draftBanner').classList.add('show');
     $('draftBannerText').textContent = data.name
       ? `Несохранённый черновик: «${data.name.slice(0, 40)}»`
       : 'Есть несохранённый черновик формы';
-    $('draftResumeBtn').onclick = async () => {
+    $('draftResumeBtn').onclick = () => {
       applyDraft(data);
       $('draftBanner').classList.remove('show');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     };
-    $('draftDiscardBtn').onclick = async () => {
-      await prefRemove('draft');
+    $('draftDiscardBtn').onclick = () => {
+      clearDraft();
       $('draftBanner').classList.remove('show');
     };
   } catch (e) {
-    await prefRemove('draft');
+    clearDraft();
   }
 }
 
@@ -673,7 +763,7 @@ function calculateProfit() {
   const s = parseFloat($('salePrice').value) || 0;
   const a = parseFloat($('avitoCommission').value) || 0;
   const f = parseFloat($('friendCommission').value) || 0;
-  const profit = s - p - a - f;
+  const profit = Math.round((s - p - a - f) * 100) / 100;
   $('profitDisplay').textContent = fmt(profit) + ' ₽';
   if (profit < 0) { $('profitBox').classList.add('neg'); $('profitDisplay').style.color = '#c62828'; }
   else { $('profitBox').classList.remove('neg'); $('profitDisplay').style.color = '#2e7d32'; }
@@ -729,7 +819,7 @@ $('saveBtn').onclick = async () => {
       products.unshift(data);
     }
     await persist();
-    await prefRemove('draft');
+    clearDraft();
     $('draftBanner').classList.remove('show');
     clearForm();
     render();
@@ -755,9 +845,9 @@ function clearForm() {
   currentPhotoFiles = []; renderPhotoPreviews(); calculateProfit();
 }
 
-$('cancelEditBtn').onclick = async () => {
+$('cancelEditBtn').onclick = () => {
   clearForm();
-  await prefRemove('draft');
+  clearDraft();
   $('draftBanner').classList.remove('show');
   window.scrollTo({ top: 0, behavior: 'smooth' });
 };
@@ -902,7 +992,7 @@ $('statusSheet').addEventListener('click', e => { if (e.target.id === 'statusShe
 // ============ ДЕТАЛИ ============
 async function openDetails(id) {
   const p = products.find(x => x.id === id); if (!p) return;
-  const profit = p.salePrice - p.purchasePrice - (p.avitoCommission||0) - (p.friendCommission||0);
+  const profit = Math.round((p.salePrice - p.purchasePrice - (p.avitoCommission||0) - (p.friendCommission||0)) * 100) / 100;
   const dateAdded = new Date(Number(p.id)).toLocaleString('ru-RU');
   const statusClass = getStatusClass(p.status);
   let photosHtml = '';
@@ -960,7 +1050,7 @@ async function openGalleryById(productId, startFilename) {
 }
 $('lightbox-close').onclick = () => $('lightbox').style.display = 'none';
 
-// ============ ФИЛЬТР / СОРТИРОВКА / РЕНДЕР ============
+// ============ ФИЛЬТР / СОРТИРОВКА ============
 function matchesStatusFilter(p) {
   if (currentStatusFilter === 'all') return true;
   if (currentStatusFilter === 'purchased') return p.status === 'закуплено';
@@ -994,6 +1084,7 @@ function sortProducts(arr, field, order) {
   });
 }
 
+// ============ RENDER (Pointer Events делегирование) ============
 async function render() {
   const search = $('search').value.trim().toLowerCase();
   const sortField = $('sortField').value, sortOrder = $('sortOrder').value;
@@ -1009,90 +1100,13 @@ async function render() {
 
   const fragment = document.createDocumentFragment();
   for (const p of filtered) {
-    const profit = p.salePrice - p.purchasePrice - (p.avitoCommission||0) - (p.friendCommission||0);
-    const div = document.createElement('div'); div.className = 'item';
-
-    let longPressTimer = null;
-    let longPressFired = false;
-    let startX = 0, startY = 0;
-    let moved = false;
-    let pressActive = false;
-
-    const TAP_MOVE_THRESHOLD = 12;
-    const LONG_PRESS_MS = 500;
-
-    const isInteractiveTarget = (e) => {
-      return e.target.closest('.row-actions') || e.target.closest('.thumb-container');
-    };
-
-    const startPress = (e) => {
-      if (isInteractiveTarget(e)) return;
-      pressActive = true;
-      longPressFired = false;
-      moved = false;
-      if (e.touches && e.touches[0]) {
-        startX = e.touches[0].clientX;
-        startY = e.touches[0].clientY;
-      } else {
-        startX = e.clientX;
-        startY = e.clientY;
-      }
-      if (longPressTimer) clearTimeout(longPressTimer);
-      longPressTimer = setTimeout(() => {
-        if (!moved && pressActive) {
-          longPressFired = true;
-          if (navigator.vibrate) navigator.vibrate(30);
-          openStatusSheet(p.id);
-        }
-      }, LONG_PRESS_MS);
-    };
-
-    const movePress = (e) => {
-      if (!pressActive) return;
-      let x, y;
-      if (e.touches && e.touches[0]) {
-        x = e.touches[0].clientX;
-        y = e.touches[0].clientY;
-      } else {
-        x = e.clientX;
-        y = e.clientY;
-      }
-      if (Math.abs(x - startX) > TAP_MOVE_THRESHOLD || Math.abs(y - startY) > TAP_MOVE_THRESHOLD) {
-        moved = true;
-        if (longPressTimer) { clearTimeout(longPressTimer); longPressTimer = null; }
-      }
-    };
-
-    const endPress = (e) => {
-      if (longPressTimer) { clearTimeout(longPressTimer); longPressTimer = null; }
-      if (!pressActive) return;
-      pressActive = false;
-      if (longPressFired) {
-        e.preventDefault();
-        e.stopPropagation();
-        return;
-      }
-      if (moved) return;
-      if (isInteractiveTarget(e)) return;
-      openDetails(p.id);
-    };
-
-    const cancelPress = () => {
-      if (longPressTimer) { clearTimeout(longPressTimer); longPressTimer = null; }
-      pressActive = false;
-    };
-
-    div.addEventListener('touchstart', startPress, { passive: true });
-    div.addEventListener('touchmove', movePress, { passive: true });
-    div.addEventListener('touchend', endPress);
-    div.addEventListener('touchcancel', cancelPress, { passive: true });
-    div.addEventListener('mousedown', startPress);
-    div.addEventListener('mousemove', movePress);
-    div.addEventListener('mouseup', endPress);
-    div.addEventListener('mouseleave', cancelPress);
+    const profit = Math.round((p.salePrice - p.purchasePrice - (p.avitoCommission||0) - (p.friendCommission||0)) * 100) / 100;
+    const div = document.createElement('div');
+    div.className = 'item';
+    div.dataset.id = p.id;
 
     const photos = p.photoFilenames || [];
-    let thumbHtml = photos.length > 0 ? `<div class="thumb-container" data-id="${p.id}"><img class="thumb" data-first-photo="${esc(photos[0])}">${photos.length > 1 ? `<div class="thumb-count">+${photos.length - 1}</div>` : ''}</div>` : `<div class="thumb-container"><div class="thumb">📷</div></div>`;
+    let thumbHtml = photos.length > 0 ? `<div class="thumb-container" data-id="${p.id}"><img class="thumb" data-first-photo="${esc(photos[0])}">${photos.length > 1 ? `<div class="thumb-count">+${photos.length - 1}</div>` : ''}</div>` : `<div class="thumb-container" data-id="${p.id}"><div class="thumb">📷</div></div>`;
     const statusClass = getStatusClass(p.status);
     div.innerHTML = `
       ${thumbHtml}
@@ -1111,6 +1125,75 @@ async function render() {
     }
   });
 }
+
+// Обработчики Pointer Events на #itemsList (один раз, делегирование)
+let pressState = null;
+const TAP_MOVE_THRESHOLD = 12;
+const LONG_PRESS_MS = 500;
+
+function cancelCurrentPress() {
+  if (pressState) {
+    if (pressState.timer) clearTimeout(pressState.timer);
+    pressState = null;
+  }
+}
+
+function isInteractiveTarget(e) {
+  return !!(e.target.closest && (e.target.closest('.row-actions') || e.target.closest('.thumb-container')));
+}
+
+$('itemsList').addEventListener('pointerdown', (e) => {
+  if (e.button !== undefined && e.button !== 0) return;
+  if (isInteractiveTarget(e)) return;
+  const item = e.target.closest('.item');
+  if (!item) return;
+  cancelCurrentPress();
+  pressState = {
+    id: item.dataset.id,
+    startX: e.clientX,
+    startY: e.clientY,
+    moved: false,
+    longFired: false,
+    timer: null
+  };
+  pressState.timer = setTimeout(() => {
+    if (pressState && !pressState.moved) {
+      pressState.longFired = true;
+      if (navigator.vibrate) navigator.vibrate(30);
+      openStatusSheet(pressState.id);
+    }
+  }, LONG_PRESS_MS);
+});
+
+$('itemsList').addEventListener('pointermove', (e) => {
+  if (!pressState || pressState.moved) return;
+  if (Math.abs(e.clientX - pressState.startX) > TAP_MOVE_THRESHOLD || Math.abs(e.clientY - pressState.startY) > TAP_MOVE_THRESHOLD) {
+    pressState.moved = true;
+    if (pressState.timer) { clearTimeout(pressState.timer); pressState.timer = null; }
+  }
+});
+
+$('itemsList').addEventListener('pointerup', (e) => {
+  if (!pressState) return;
+  if (pressState.timer) clearTimeout(pressState.timer);
+  const longFired = pressState.longFired;
+  const moved = pressState.moved;
+  const id = pressState.id;
+  pressState = null;
+  if (longFired) { e.preventDefault(); e.stopPropagation(); return; }
+  if (moved) return;
+  if (isInteractiveTarget(e)) return;
+  const item = e.target.closest('.item');
+  if (!item || item.dataset.id !== id) return;
+  openDetails(id);
+});
+
+$('itemsList').addEventListener('pointercancel', cancelCurrentPress);
+$('itemsList').addEventListener('pointerleave', cancelCurrentPress);
+
+$('itemsList').addEventListener('contextmenu', (e) => {
+  if (e.target.closest('.item')) e.preventDefault();
+});
 
 // ============ ЭКСПОРТ / ИМПОРТ ============
 async function saveFileToDevice(blob, filename) {
@@ -2003,15 +2086,32 @@ $('sortOrder').onchange = render;
 // ============ КНОПКА "НАЗАД" НА ANDROID ============
 if (isCapacitor && App) {
   App.addListener('backButton', () => {
+    // 1. Если открыта клавиатура/инпут — просто снимаем фокус
+    const ae = document.activeElement;
+    if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.tagName === 'SELECT')) {
+      ae.blur();
+      return;
+    }
+    // 2. Модалки
     if ($('statusSheet').style.display === 'flex') { closeStatusSheet(); return; }
     if ($('statsModal').style.display === 'flex') { closeStats(); return; }
     if ($('trashModal').style.display === 'flex') { closeTrash(); return; }
     if ($('detailModal').style.display === 'flex') { closeDetails(); return; }
     if ($('lightbox').style.display === 'flex') { $('lightbox').style.display = 'none'; return; }
     if ($('deleteConfirm').style.display === 'flex' || $('importChoice').style.display === 'flex') { return; }
+    // 3. Свернуть
     App.minimizeApp();
   });
 }
+
+// ============ СОХРАНЕНИЕ ЧЕРНОВИКА ПРИ УХОДЕ ============
+window.addEventListener('beforeunload', () => { saveDraftNow(); });
+window.addEventListener('pagehide', () => { saveDraftNow(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') {
+    saveDraftNow();
+  }
+});
 
 // ============ ЗАПУСК ============
 (async () => {
@@ -2023,8 +2123,6 @@ if (isCapacitor && App) {
   render();
   checkDraft();
 })();
-
-window.addEventListener('beforeunload', () => { saveDraftNow(); });
 </script>
 <script>
   if (!isCapacitor && 'serviceWorker' in navigator) {
