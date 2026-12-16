@@ -55,6 +55,7 @@ button:disabled { opacity: 0.6; cursor: not-allowed; }
 .status-badge.green { background: #e8f5e9; color: #2e7d32; }
 .status-badge.yellow { background: #fff3e0; color: #e65100; }
 .status-badge.orange { background: #ffe0b2; color: #e65100; }
+.status-badge.purple { background: #f3e5f5; color: #7b1fa2; }
 .empty{text-align:center;color:#999;padding:40px 0;font-size:15px}
 .sticky-footer { position: fixed; bottom: 0; left: 0; right: 0; background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px); padding: 14px 20px; box-shadow: 0 -4px 16px rgba(0,0,0,.06); display: flex; justify-content: space-between; align-items: center; z-index: 100; border-top: 1px solid #eaeaea; }
 .stats { display: flex; justify-content: space-between; width: 100%; align-items: center; }
@@ -344,9 +345,9 @@ button:disabled { opacity: 0.6; cursor: not-allowed; }
   <div class="filter-buttons" id="filterButtons">
     <button class="filter-btn active" data-status="all">Все</button>
     <button class="filter-btn" data-status="purchased">🛒 Куплено</button>
+    <button class="filter-btn" data-status="on_sale">📋 В продаже</button>
     <button class="filter-btn" data-status="in_transit">📦 В пути</button>
     <button class="filter-btn" data-status="received">✅ Получен</button>
-    <button class="filter-btn" data-status="on_sale">📋 В продаже</button>
   </div>
   <div class="form-row" style="margin-bottom: 0;">
     <div class="form-group">
@@ -417,7 +418,7 @@ let currentStatusFilter = 'all';
 
 function getStatusClass(status) {
   if (status === 'получен' || status === 'самовывоз получен') return 'green';
-  if (status === 'закуплено') return 'orange';
+  if (status === 'закуплено') return 'purple';
   return 'yellow';
 }
 
@@ -1916,11 +1917,11 @@ function renderStats() {
 
     <div class="stats-card">
       <div class="stats-card-title">📊 Статусы (сейчас)</div>
-      <div class="stats-status-row"><span>✅ Готово к продаже</span><span class="count">${readyToSell}</span></div>
+      <div class="stats-status-row"><span>✅ Продано</span><span class="count">${readyToSell}</span></div>
       ${STATUS_LIST.map(s => {
         const isReceived = s === 'получен' || s === 'самовывоз получен';
-        const isOrange = s === 'закуплено';
-        return `<div class="stats-status-row" style="color: ${isReceived ? '#2e7d32' : (isOrange ? '#e65100' : '#555')};">
+        const isPurchased = s === 'закуплено';
+        return `<div class="stats-status-row" style="color: ${isReceived ? '#2e7d32' : (isPurchased ? '#7b1fa2' : '#555')};">
           <span>${esc(s)}</span><span class="count">${statusCounts[s]}</span>
         </div>`;
       }).join('')}
@@ -1934,7 +1935,6 @@ function renderStats() {
     </div>
   `;
 
-  // Обработчики
   body.querySelectorAll('[data-period]').forEach(btn => {
     btn.onclick = () => {
       statsPeriodType = btn.dataset.period;
