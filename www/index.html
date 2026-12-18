@@ -1316,27 +1316,60 @@ function checkDraft() {
 
 // ============ PHOTO UI ============
 $('clipBtn').onclick = () => $('photoInput').click();
-$('photoInput').onchange = e => {
-  const files = e.target.files;
+$('photoInput').onchange = async e => {
+  const files = Array.from(e.target.files || []);
   if (!files.length) return;
-  for (let i = 0; i < files.length; i++) currentPhotoFiles.push({ file: files[i], url: URL.createObjectURL(files[i]), isNew: true });
-  renderPhotoPreviews();
   e.target.value = '';
+  const added = [];
+  for (const file of files) {
+    const placeholder = { file, b64: null, isNew: true, compressing: true, error: null };
+    currentPhotoFiles.push(placeholder);
+    added.push(placeholder);
+  }
+  renderPhotoPreviews();
+  for (const item of added) {
+    try {
+      const b64 = await compressImage(item.file);
+      item.b64 = b64;
+      item.compressing = false;
+      item.file = null;
+    } catch (err) {
+      item.compressing = false;
+      item.file = null;
+      item.error = (err && err.message) ? err.message : 'Не удалось прочитать фото';
+    }
+    renderPhotoPreviews();
+  }
 };
+
 function renderPhotoPreviews() {
   const container = $('photoPreviews');
   container.innerHTML = '';
   currentPhotoFiles.forEach((item, index) => {
     const div = document.createElement('div');
     div.className = 'preview-img';
-    div.innerHTML = `<img src="${item.url}"><div class="del-photo" data-index="${index}">✕</div>`;
+    let inner = '';
+    if (item.compressing) {
+      div.style.background = 'var(--input-bg)';
+      inner = `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:var(--text-faint);font-size:18px;">⏳</div>`;
+    } else if (item.error) {
+      div.style.background = 'var(--profit-neg-bg)';
+      inner = `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:var(--profit-neg);font-size:18px;" title="${esc(item.error)}">⚠️</div>`;
+    } else {
+      const src = item.url || (item.b64 ? 'data:image/jpeg;base64,' + item.b64 : '');
+      if (src) inner = `<img src="${src}">`;
+      else inner = `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:var(--text-faint);font-size:18px;">?</div>`;
+    }
+    div.innerHTML = inner + `<div class="del-photo" data-index="${index}">✕</div>`;
     container.appendChild(div);
   });
   container.querySelectorAll('.del-photo').forEach(btn => {
     btn.onclick = (e) => {
       const idx = parseInt(e.target.dataset.index);
-      if (currentPhotoFiles[idx].url.startsWith('blob:')) URL.revokeObjectURL(currentPhotoFiles[idx].url);
-      currentPhotoFiles.splice(idx, 1); renderPhotoPreviews();
+      const it = currentPhotoFiles[idx];
+      if (it && it.url && it.url.startsWith('blob:')) URL.revokeObjectURL(it.url);
+      currentPhotoFiles.splice(idx, 1);
+      renderPhotoPreviews();
     };
   });
 }
@@ -1370,9 +1403,11 @@ $('saveBtn').onclick = async () => {
     for (let i = 0; i < currentPhotoFiles.length; i++) {
       const item = currentPhotoFiles[i];
       if (item.isNew) {
+        if (item.compressing) throw new Error('Дождитесь окончания обработки фото');
+        if (item.error) throw new Error('Фото не загрузилось: ' + item.error + '. Удалите его и добавьте заново.');
+        if (!item.b64) throw new Error('Фото ещё не готово');
         const filename = `${id}_${Date.now()}_${i}.jpg`;
-        const b64 = await compressImage(item.file);
-        await savePhotoBase64(filename, b64);
+        await savePhotoBase64(filename, item.b64);
         savedFilenames.push(filename);
       } else { savedFilenames.push(item.originalFilename); }
     }
@@ -1405,7 +1440,10 @@ $('saveBtn').onclick = async () => {
     $('draftBanner').classList.remove('show');
     clearForm();
     render();
-  } catch (e) { alert('Ошибка: ' + e.message); }
+  } catch (e) {
+    const msg = (e && e.message) ? e.message : (typeof e === 'string' ? e : 'Неизвестная ошибка');
+    alert('Ошибка: ' + msg);
+  }
   finally { $('saveBtn').textContent = $('editId').value ? 'Обновить товар' : 'Сохранить товар'; $('saveBtn').disabled = false; }
 };
 
