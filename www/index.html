@@ -130,9 +130,9 @@ button:active { filter: brightness(0.9); }
 button:disabled { opacity: 0.6; cursor: not-allowed; }
 .photo-row{display:flex;gap:10px;align-items:center;margin-bottom:10px;flex-wrap:wrap}
 .photo-previews{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
-.preview-img{width:64px;height:64px;border-radius:10px;object-fit:cover;border:1px solid var(--border);position:relative;box-shadow:var(--shadow-sm)}
+.preview-img{width:64px;height:64px;border-radius:10px;object-fit:cover;border:1px solid var(--border);position:relative;box-shadow:var(--shadow-sm);overflow:hidden}
 .preview-img img{width:100%;height:100%;object-fit:cover;border-radius:10px}
-.preview-img .del-photo{position:absolute;top:-6px;right:-6px;background:#fa3e3e;color:#fff;border-radius:50%;width:20px;height:20px;font-size:12px;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;box-shadow:0 2px 4px rgba(0,0,0,.2)}
+.preview-img .del-photo{position:absolute;top:-6px;right:-6px;background:#fa3e3e;color:#fff;border-radius:50%;width:20px;height:20px;font-size:12px;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;box-shadow:0 2px 4px rgba(0,0,0,.2);z-index:2}
 .clip{font-size:24px;background:var(--input-bg);border:2px dashed var(--input-border);border-radius:10px;width:56px;height:56px;display:flex;align-items:center;justify-content:center;padding:0;color:var(--text-muted)}
 #photoInput,#importInput,#excelInput{display:none}
 .profit-box{background:var(--profit-bg);border:1.5px solid var(--profit-border);padding:14px;border-radius:12px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:center;transition:background-color 0.2s,border-color 0.2s;}
@@ -310,7 +310,6 @@ button:disabled { opacity: 0.6; cursor: not-allowed; }
 .stats-expandable.open .stats-expandable-arrow { transform: rotate(90deg); }
 .stats-expandable-arrow { display: inline-block; transition: transform 0.2s; }
 
-/* ============ PIN SCREEN ============ */
 .pin-screen {
   position: fixed; inset: 0; z-index: 99999;
   background: var(--bg); color: var(--text);
@@ -359,7 +358,6 @@ button:disabled { opacity: 0.6; cursor: not-allowed; }
 }
 .pin-forgot:active { color: var(--text); }
 
-/* ============ SETTINGS ============ */
 .settings-section {
   padding: 14px 0;
   border-bottom: 1px solid var(--border);
@@ -407,7 +405,6 @@ button:disabled { opacity: 0.6; cursor: not-allowed; }
 </head>
 <body>
 
-<!-- ============ PIN SCREEN ============ -->
 <div id="pinScreen" class="pin-screen">
   <div class="pin-container">
     <div class="pin-title" id="pinTitle">Введите PIN-код</div>
@@ -432,14 +429,12 @@ button:disabled { opacity: 0.6; cursor: not-allowed; }
   </div>
 </div>
 
-<!-- ============ SETTINGS MODAL ============ -->
 <div id="settingsModal" class="confirm-overlay">
   <div class="confirm-dialog" style="width: min(100%, 420px); max-height: 85vh; overflow-y: auto;">
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px;">
       <h3 style="margin: 0; font-size: 19px;">⚙️ Настройки</h3>
       <button class="close-btn" id="settingsClose">✕</button>
     </div>
-    
     <div class="settings-section">
       <div class="settings-label">Тема оформления</div>
       <div class="settings-theme-switch" id="settingsThemeSwitch">
@@ -448,7 +443,6 @@ button:disabled { opacity: 0.6; cursor: not-allowed; }
         <button type="button" data-theme="auto">⚙️ Авто</button>
       </div>
     </div>
-    
     <div class="settings-section">
       <div class="settings-label">PIN-код</div>
       <div id="pinStatusText" class="settings-hint">Не установлен</div>
@@ -458,7 +452,6 @@ button:disabled { opacity: 0.6; cursor: not-allowed; }
         <button type="button" class="confirm-cancel" id="pinDisableBtn" style="display: none;">Отключить</button>
       </div>
     </div>
-    
     <div class="settings-section">
       <div class="settings-label">Данные</div>
       <div class="settings-hint" id="dataInfoText">—</div>
@@ -466,7 +459,6 @@ button:disabled { opacity: 0.6; cursor: not-allowed; }
         <button type="button" class="confirm-replace" id="wipeAllBtn">🗑 Удалить все данные</button>
       </div>
     </div>
-    
     <div class="settings-section">
       <div class="settings-label">О приложении</div>
       <div class="settings-hint">Учёт товаров · v1.0</div>
@@ -474,12 +466,10 @@ button:disabled { opacity: 0.6; cursor: not-allowed; }
   </div>
 </div>
 
-<!-- ============ PIN DIALOG ============ -->
 <div id="pinDialogModal" class="confirm-overlay">
   <div class="confirm-dialog" id="pinDialogContent"></div>
 </div>
 
-<!-- ============ GENERIC CONFIRM ============ -->
 <div id="genericConfirm" class="confirm-overlay">
   <div class="confirm-dialog">
     <h3 id="genericConfirmTitle"></h3>
@@ -797,7 +787,6 @@ function updateThemeColorMeta() {
   const isDark = document.body.classList.contains('dark');
   meta.setAttribute('content', isDark ? '#121212' : '#1877f2');
 }
-
 function applyTheme(mode) {
   const media = window.matchMedia('(prefers-color-scheme: dark)');
   let isDark = false;
@@ -807,12 +796,10 @@ function applyTheme(mode) {
   document.body.classList.toggle('dark', isDark);
   updateThemeColorMeta();
 }
-
 async function setTheme(mode) {
   await prefSet(THEME_KEY, mode);
   applyTheme(mode);
 }
-
 function setupThemeListener() {
   const media = window.matchMedia('(prefers-color-scheme: dark)');
   const handler = async () => {
@@ -857,7 +844,6 @@ async function removePin() {
   await prefRemove(PIN_KEY_SALT);
 }
 
-// PIN screen state
 let pinScreenState = { digits: [], busy: false };
 
 function showPinScreen() {
@@ -913,7 +899,6 @@ document.querySelectorAll('#pinScreen [data-pin-action]').forEach(btn => {
   };
 });
 
-// ============ GENERIC CONFIRM ============
 function showConfirm({ title, message, confirmText = 'OK', cancelText = 'Отмена', danger = false }) {
   return new Promise(resolve => {
     $('genericConfirmTitle').textContent = title;
@@ -929,7 +914,6 @@ function showConfirm({ title, message, confirmText = 'OK', cancelText = 'Отм�
   });
 }
 
-// ============ WIPE ALL DATA ============
 async function wipeAllData() {
   try { await prefRemove('products'); } catch (e) {}
   try { await prefRemove('trash'); } catch (e) {}
@@ -950,7 +934,6 @@ async function wipeAllData() {
   } catch (e) {}
 }
 
-// ============ SETTINGS ============
 async function openSettings() {
   const has = await hasPin();
   $('pinStatusText').textContent = has ? 'Установлен · 4 цифры' : 'Не установлен';
@@ -958,7 +941,6 @@ async function openSettings() {
   $('pinChangeBtn').style.display = has ? 'block' : 'none';
   $('pinDisableBtn').style.display = has ? 'block' : 'none';
   $('dataInfoText').textContent = `Товаров: ${products.length} · В корзине: ${trash.length}`;
-
   const mode = await prefGet(THEME_KEY) || 'auto';
   document.querySelectorAll('#settingsThemeSwitch button').forEach(b => {
     b.classList.toggle('active', b.dataset.theme === mode);
@@ -980,7 +962,6 @@ document.querySelectorAll('#settingsThemeSwitch button').forEach(btn => {
   };
 });
 
-// PIN dialog
 function showPinDialog(opts) {
   return new Promise(resolve => {
     const content = $('pinDialogContent');
@@ -1000,7 +981,6 @@ function showPinDialog(opts) {
       </div>
     `;
     $('pinDialogModal').style.display = 'flex';
-
     const finish = val => { $('pinDialogModal').style.display = 'none'; resolve(val); };
     $('pinDialogCancel').onclick = () => finish(null);
     $('pinDialogModal').onclick = e => { if (e.target.id === 'pinDialogModal') finish(null); };
@@ -1011,7 +991,6 @@ function showPinDialog(opts) {
       if (err) $('pinDialogError').textContent = err;
       else finish(values);
     };
-    // Фокус на первое поле
     setTimeout(() => {
       const firstInput = content.querySelector('input');
       if (firstInput) firstInput.focus();
@@ -1100,7 +1079,6 @@ $('wipeAllBtn').onclick = async () => {
   alert('Все данные удалены.');
 };
 
-// ============ DATA LOAD / PERSIST ============
 async function loadProducts() {
   const val = await prefGet('products');
   products = val ? JSON.parse(val) : [];
@@ -1138,7 +1116,6 @@ function updateTrashBtn() {
   }
 }
 
-// ============ COMPRESS ============
 function compressImageOld(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -1316,21 +1293,21 @@ function checkDraft() {
 
 // ============ PHOTO UI ============
 $('clipBtn').onclick = () => $('photoInput').click();
+
 $('photoInput').onchange = async e => {
   const files = Array.from(e.target.files || []);
   if (!files.length) return;
   e.target.value = '';
   const added = [];
   for (const file of files) {
-    const placeholder = { file, b64: null, isNew: true, compressing: true, error: null };
-    currentPhotoFiles.push(placeholder);
-    added.push(placeholder);
+    const item = { file, b64: null, isNew: true, compressing: true, error: null };
+    currentPhotoFiles.push(item);
+    added.push(item);
   }
   renderPhotoPreviews();
   for (const item of added) {
     try {
-      const b64 = await compressImage(item.file);
-      item.b64 = b64;
+      item.b64 = await compressImage(item.file);
       item.compressing = false;
       item.file = null;
     } catch (err) {
@@ -1397,19 +1374,34 @@ $('saveBtn').onclick = async () => {
   if (!name) { alert('Введите название'); return; }
   $('saveBtn').textContent = 'Сохранение...'; $('saveBtn').disabled = true;
   try {
+    // Ждём завершения сжатия всех фото (до 15 секунд)
+    for (const item of currentPhotoFiles) {
+      if (item.compressing) {
+        let waited = 0;
+        while (item.compressing && waited < 15000) {
+          await new Promise(r => setTimeout(r, 100));
+          waited += 100;
+        }
+      }
+    }
     const editId = $('editId').value;
     const id = editId || Date.now().toString();
     const savedFilenames = [];
     for (let i = 0; i < currentPhotoFiles.length; i++) {
       const item = currentPhotoFiles[i];
       if (item.isNew) {
-        if (item.compressing) throw new Error('Дождитесь окончания обработки фото');
+        if (item.compressing) throw new Error('Фото всё ещё обрабатывается. Подождите немного.');
         if (item.error) throw new Error('Фото не загрузилось: ' + item.error + '. Удалите его и добавьте заново.');
         if (!item.b64) throw new Error('Фото ещё не готово');
         const filename = `${id}_${Date.now()}_${i}.jpg`;
         await savePhotoBase64(filename, item.b64);
         savedFilenames.push(filename);
-      } else { savedFilenames.push(item.originalFilename); }
+        // Помечаем как сохранённое (защита от повторного сохранения при retry)
+        item.isNew = false;
+        item.originalFilename = filename;
+      } else {
+        savedFilenames.push(item.originalFilename);
+      }
     }
     const data = {
       id, name,
@@ -1460,7 +1452,7 @@ function clearForm() {
   $('saveBtn').textContent = 'Сохранить товар';
   $('cancelEditBtn').style.display = 'none';
   $('orderDate').value = getLocalToday();
-  currentPhotoFiles.forEach(item => { if (item.url.startsWith('blob:')) URL.revokeObjectURL(item.url); });
+  currentPhotoFiles.forEach(item => { if (item.url && item.url.startsWith('blob:')) URL.revokeObjectURL(item.url); });
   currentPhotoFiles = []; renderPhotoPreviews(); calculateProfit();
 }
 $('cancelEditBtn').onclick = () => {
@@ -1476,7 +1468,7 @@ async function editItem(id) {
   $('avitoCommission').value = p.avitoCommission || ''; $('friendCommission').value = p.friendCommission || '';
   $('orderDate').value = p.orderDate || ''; $('receiveDate').value = p.receiveDate || '';
   $('status').value = p.status || 'оформлена доставка'; $('seller').value = p.seller || ''; $('notes').value = p.notes || '';
-  currentPhotoFiles.forEach(item => { if (item.url.startsWith('blob:')) URL.revokeObjectURL(item.url); });
+  currentPhotoFiles.forEach(item => { if (item.url && item.url.startsWith('blob:')) URL.revokeObjectURL(item.url); });
   currentPhotoFiles = [];
   if (p.photoFilenames) {
     for (const filename of p.photoFilenames) {
@@ -2400,18 +2392,15 @@ $('sortOrder').onchange = render;
 // ============ BACK BUTTON ============
 if (isCapacitor && App) {
   App.addListener('backButton', () => {
-    // 1. PIN-экран — не закрываем, но сворачиваем приложение
     if ($('pinScreen').classList.contains('show')) {
       App.minimizeApp();
       return;
     }
-    // 2. Клавиатура
     const ae = document.activeElement;
     if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.tagName === 'SELECT')) {
       ae.blur();
       return;
     }
-    // 3. Модалки
     if ($('pinDialogModal').style.display === 'flex') {
       $('pinDialogModal').style.display = 'none';
       return;
@@ -2427,7 +2416,6 @@ if (isCapacitor && App) {
     if ($('detailModal').style.display === 'flex') { closeDetails(); return; }
     if ($('lightbox').style.display === 'flex') { $('lightbox').style.display = 'none'; return; }
     if ($('deleteConfirm').style.display === 'flex' || $('importChoice').style.display === 'flex') { return; }
-    // 4. Свернуть
     App.minimizeApp();
   });
 }
@@ -2465,12 +2453,9 @@ async function initApp() {
 }
 
 (async () => {
-  // Сначала применяем тему (чтобы не было вспышки)
   const themeMode = await prefGet(THEME_KEY) || 'auto';
   applyTheme(themeMode);
   setupThemeListener();
-
-  // Проверяем PIN
   const pinSet = await hasPin();
   if (pinSet) {
     showPinScreen();
