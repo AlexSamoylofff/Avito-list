@@ -947,6 +947,11 @@ document.querySelectorAll('#pinScreen [data-pin-action]').forEach(btn => {
   };
 });
 
+let activeConfirmFinish = null;
+let activePinDialogFinish = null;
+let activeDeleteConfirmFinish = null;
+let activeImportChoiceFinish = null;
+
 function showConfirm({ title, message, confirmText = 'OK', cancelText = 'Отмена', danger = false }) {
   return new Promise(resolve => {
     $('genericConfirmTitle').textContent = title;
@@ -954,13 +959,19 @@ function showConfirm({ title, message, confirmText = 'OK', cancelText = 'Отм�
     $('genericConfirmAccept').textContent = confirmText;
     $('genericConfirmAccept').className = danger ? 'confirm-delete' : 'confirm-add';
     $('genericConfirmCancel').textContent = cancelText;
-    const finish = v => { $('genericConfirm').style.display = 'none'; resolve(v); };
+    const finish = v => {
+      activeConfirmFinish = null;
+      $('genericConfirm').style.display = 'none';
+      resolve(v);
+    };
+    activeConfirmFinish = finish;
     $('genericConfirmCancel').onclick = () => finish(false);
     $('genericConfirmAccept').onclick = () => finish(true);
     $('genericConfirm').onclick = e => { if (e.target.id === 'genericConfirm') finish(false); };
     $('genericConfirm').style.display = 'flex';
   });
 }
+
 
 async function wipeAllData() {
   try { await prefRemove('products'); } catch (e) {}
@@ -1029,8 +1040,13 @@ function showPinDialog(opts) {
       </div>
     `;
     $('pinDialogModal').style.display = 'flex';
-    const finish = val => { $('pinDialogModal').style.display = 'none'; resolve(val); };
-    $('pinDialogCancel').onclick = () => finish(null);
+const finish = val => {
+  activePinDialogFinish = null;
+  $('pinDialogModal').style.display = 'none';
+  resolve(val);
+};
+activePinDialogFinish = finish;
+$('pinDialogCancel').onclick = () => finish(null);
     $('pinDialogModal').onclick = e => { if (e.target.id === 'pinDialogModal') finish(null); };
     $('pinDialogSubmit').onclick = async () => {
       const values = {};
@@ -1590,7 +1606,12 @@ async function editItem(id) {
 function confirmDeleteItem() {
   return new Promise(resolve => {
     const overlay = $('deleteConfirm');
-    const finish = v => { overlay.style.display = 'none'; resolve(v); };
+    const finish = v => {
+      activeDeleteConfirmFinish = null;
+      overlay.style.display = 'none';
+      resolve(v);
+    };
+    activeDeleteConfirmFinish = finish;
     $('deleteCancel').onclick = () => finish(false);
     $('deleteAccept').onclick = () => finish(true);
     overlay.onclick = e => { if (e.target === overlay) finish(false); };
@@ -2004,8 +2025,13 @@ function chooseImportMode(importedCount, photosCount, currentCount) {
   return new Promise(resolve => {
     const overlay = $('importChoice');
     $('importChoiceText').innerHTML = `В архиве: <b>${importedCount}</b> товаров, <b>${photosCount}</b> фото.<br>У вас сейчас: <b>${currentCount}</b> товаров.`;
-    const finish = v => { overlay.style.display = 'none'; resolve(v); };
-    $('importAddNew').onclick = () => finish('add-new');
+    const finish = v => {
+  activeImportChoiceFinish = null;
+  overlay.style.display = 'none';
+  resolve(v);
+};
+activeImportChoiceFinish = finish;
+$('importAddNew').onclick = () => finish('add-new');
     $('importAddAll').onclick = () => finish('add-all');
     $('importReplace').onclick = () => finish('replace');
     $('importCancel').onclick = () => finish(null);
@@ -2558,22 +2584,29 @@ if (isCapacitor && App) {
       return;
     }
     if ($('pinDialogModal').style.display === 'flex') {
-      $('pinDialogModal').style.display = 'none';
-      return;
-    }
-    if ($('settingsModal').style.display === 'flex') { closeSettings(); return; }
-    if ($('genericConfirm').style.display === 'flex') {
-      $('genericConfirm').style.display = 'none';
-      return;
-    }
-    if ($('statusSheet').style.display === 'flex') { closeStatusSheet(); return; }
-    if ($('statsModal').style.display === 'flex') { closeStats(); return; }
-    if ($('trashModal').style.display === 'flex') { closeTrash(); return; }
-    if ($('detailModal').style.display === 'flex') { closeDetails(); return; }
-    if ($('lightbox').style.display === 'flex') { $('lightbox').style.display = 'none'; return; }
-    if ($('deleteConfirm').style.display === 'flex' || $('importChoice').style.display === 'flex') { return; }
-    App.minimizeApp();
-  });
+  if (activePinDialogFinish) activePinDialogFinish(null);
+  return;
+}
+if ($('settingsModal').style.display === 'flex') { closeSettings(); return; }
+if ($('genericConfirm').style.display === 'flex') {
+  if (activeConfirmFinish) activeConfirmFinish(false);
+  return;
+}
+if ($('statusSheet').style.display === 'flex') { closeStatusSheet(); return; }
+if ($('statsModal').style.display === 'flex') { closeStats(); return; }
+if ($('trashModal').style.display === 'flex') { closeTrash(); return; }
+if ($('detailModal').style.display === 'flex') { closeDetails(); return; }
+if ($('lightbox').style.display === 'flex') { $('lightbox').style.display = 'none'; return; }
+if ($('deleteConfirm').style.display === 'flex') {
+  if (activeDeleteConfirmFinish) activeDeleteConfirmFinish(false);
+  return;
+}
+if ($('importChoice').style.display === 'flex') {
+  if (activeImportChoiceFinish) activeImportChoiceFinish(null);
+  return;
+}
+App.minimizeApp(); 
+       });
 }
 
 // ============ SAVE DRAFT ON LEAVE ============
