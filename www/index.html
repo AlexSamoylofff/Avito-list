@@ -2019,16 +2019,23 @@ async function applyImport(importedProducts, photoData, mode) {
   const baseTime = Date.now();
   let counter = 0;
   if (mode === 'replace') {
-    for (const p of products) {
-      if (p.photoFilenames) {
-        for (const fn of p.photoFilenames) await deletePhoto(fn);
+  // 1. Сначала пишем новые фото (перезапись поверх старых с тем же именем)
+  for (const [filename, b64] of photoData) await savePhotoBase64(filename, b64);
+
+  // 2. Только теперь удаляем старые фото, которых нет в новом наборе
+  const newPhotoSet = new Set(photoData.keys());
+  for (const p of products) {
+    if (p.photoFilenames) {
+      for (const fn of p.photoFilenames) {
+        if (!newPhotoSet.has(fn)) await deletePhoto(fn);
       }
     }
-    for (const [filename, b64] of photoData) await savePhotoBase64(filename, b64);
-    products = importedProducts;
-    await persist(); await render();
-    return { added: importedProducts.length, skipped: 0, replaced: true };
   }
+
+  products = importedProducts;
+  await persist(); await render();
+  return { added: importedProducts.length, skipped: 0, replaced: true };
+}
   const existingKeys = new Set(
     mode === 'add-new'
       ? products.map(p => (p.name||'').trim().toLowerCase() + '|' + (Number(p.purchasePrice)||0))
