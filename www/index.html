@@ -2583,15 +2583,15 @@ if (isCapacitor && App) {
       ae.blur();
       return;
     }
-    if ($('pinDialogModal').style.display === 'flex') {
+    if ($('genericConfirm').style.display === 'flex') {
+  if (activeConfirmFinish) activeConfirmFinish(false);
+  return;
+}
+if ($('pinDialogModal').style.display === 'flex') {
   if (activePinDialogFinish) activePinDialogFinish(null);
   return;
 }
 if ($('settingsModal').style.display === 'flex') { closeSettings(); return; }
-if ($('genericConfirm').style.display === 'flex') {
-  if (activeConfirmFinish) activeConfirmFinish(false);
-  return;
-}
 if ($('statusSheet').style.display === 'flex') { closeStatusSheet(); return; }
 if ($('statsModal').style.display === 'flex') { closeStats(); return; }
 if ($('trashModal').style.display === 'flex') { closeTrash(); return; }
