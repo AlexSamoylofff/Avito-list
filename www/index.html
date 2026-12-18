@@ -1225,7 +1225,7 @@ async function compressImage(file) {
   return await compressImageOld(file);
 }
 
-async function savePhotoBase64(filename, b64) {
+async function savePhotoBase64(filename, b64) { throw new Error('ТЕСТ СБОЯ');
   try {
     if (isCapacitor) {
       try { await Filesystem.mkdir({ path: 'photos', directory: 'DATA', recursive: true }); } catch (e) {}
