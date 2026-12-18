@@ -2529,11 +2529,14 @@ $('statsModal').addEventListener('click', e => { if (e.target.id === 'statsModal
 // ============ SEARCH ============
 const searchInput = $('search');
 const clearSearchBtn = $('clearSearch');
+let searchDebounceTimer = null;
 searchInput.addEventListener('input', () => {
   clearSearchBtn.style.display = searchInput.value.length > 0 ? 'flex' : 'none';
-  render();
+  if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
+  searchDebounceTimer = setTimeout(() => { searchDebounceTimer = null; render(); }, 150);
 });
 clearSearchBtn.onclick = () => {
+  if (searchDebounceTimer) { clearTimeout(searchDebounceTimer); searchDebounceTimer = null; }
   searchInput.value = '';
   clearSearchBtn.style.display = 'none';
   render();
